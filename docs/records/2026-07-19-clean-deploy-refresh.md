@@ -16,3 +16,9 @@
 - host + worker 同机 Compose 增加 `/readyz` healthcheck，避免 worker 早于 Lab transport 就绪而连接。
 - 英文/简体中文 Docker 与 systemd 指南、部署示例说明已同步到 2.0.0。
 - 验证：四个 `docker compose -f ... config --quiet` 均通过；Docker daemon 尚未启动，尚未执行容器 pull/up。
+
+## 阶段 3：Windows 文件浏览回归修复
+
+- 单独复现了 `tests/unit/api/test_attach_routes.py` 与 `tests/unit/studio/test_workspace_files.py` 的失败：当前主机断开的 `Z:\` 网络盘在 `Path.exists()` 中抛出 `WinError 64`，并且单次探测会等待网络超时。
+- 增加回归测试，确保不可访问盘不会进入浏览根目录；实现先使用 Win32 `GetDriveTypeW` 快速跳过无根/远程盘，再对本地/可移动盘做存在性检查，并捕获剩余 `OSError`。
+- 验证：上述两组测试 `59 passed in 3.95s`，探测耗时从约 93 秒降至约 4 秒。

@@ -269,3 +269,17 @@ class TestListBrowseRoots:
         out = wf._list_browse_roots()
         assert out
         assert all(isinstance(p, Path) for p in out)
+
+    def test_skips_inaccessible_drive(self, monkeypatch):
+        original_exists = Path.exists
+
+        def flaky_exists(path, *args, **kwargs):
+            if str(path).replace("/", "\\").upper() == "Z:\\":
+                raise OSError("network drive unavailable")
+            return original_exists(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "exists", flaky_exists)
+
+        out = wf._list_browse_roots()
+
+        assert all(str(path).replace("/", "\\").upper() != "Z:\\" for path in out)

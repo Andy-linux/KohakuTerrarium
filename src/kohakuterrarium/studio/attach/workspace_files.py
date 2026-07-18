@@ -1,5 +1,6 @@
 """Provide route-independent workspace browsing and file operations."""
 
+import ctypes
 import shutil
 import sys
 from datetime import datetime, timezone
@@ -83,7 +84,21 @@ def _list_browse_roots() -> list[Path]:
         roots = []
         for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             drive = Path(f"{letter}:/")
-            if drive.exists():
+            try:
+                drive_type = int(ctypes.windll.kernel32.GetDriveTypeW(f"{letter}:\\"))
+            except (AttributeError, OSError):
+                drive_type = None
+            # A disconnected mapped drive can block Path.exists() for a long
+            # time. The Win32 type probe is immediate, so do not stat drives
+            # that have no root or are remote.
+            if drive_type in (0, 1, 4):
+                continue
+            try:
+                available = drive.exists()
+            except OSError:
+                # Disconnected network drives can raise instead of returning False.
+                available = False
+            if available:
                 roots.append(drive)
         return roots
 
