@@ -1,6 +1,7 @@
 """Unit tests for ``session_index.hooks`` — every code path."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,6 +10,7 @@ from kohakuterrarium.studio.persistence.session_index.hooks import (
     SessionIndexHook,
     push_index_update,
 )
+from kohakuterrarium.studio.persistence.session_index import hooks as hooks_mod
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 
 
@@ -115,19 +117,20 @@ class TestSessionIndexHook:
         assert row2["preview"] == "one"
 
     def test_event_flush_debounced_by_time(self, idx, tmp_path, monkeypatch):
-        # Use n=999 so count never fires; advance monotonic clock
-        # manually to trigger the time gate.
+        # Use n=999 so count never fires; advance a deterministic monotonic
+        # clock manually to trigger the time gate.
+        clock = [100.0]
+        monkeypatch.setattr(
+            hooks_mod,
+            "time",
+            SimpleNamespace(monotonic=lambda: clock[0]),
+        )
         s = _make_store(tmp_path, "alice")
         try:
             hook = SessionIndexHook(
-                s, idx, flush_every_n_events=999, flush_every_seconds=0.001
+                s, idx, flush_every_n_events=999, flush_every_seconds=1.0
             )
-            # Default ``time.monotonic`` runs in real time; with our
-            # tiny ``flush_every_seconds``, the next ``append_event``
-            # almost certainly trips the gate.
-            import time as _time
-
-            _time.sleep(0.01)
+            clock[0] += 1.0
             s.append_event("alice", "user_input", {"content": "after gate"})
             hook.detach()
         finally:
