@@ -39,7 +39,8 @@ RUN apt-get update && \
 # Keep the real PEP 427 filename — pip 25+ rejects renamed-to-``kt.whl``.
 COPY ${WHEEL_GLOB} /tmp/
 COPY docker/kt-aio-entrypoint.sh /usr/local/bin/kt-aio-entrypoint.sh
-RUN pip install --no-cache-dir /tmp/kohakuterrarium-*.whl && \
+RUN sed -i 's/\r$//' /usr/local/bin/kt-aio-entrypoint.sh && \
+    pip install --no-cache-dir /tmp/kohakuterrarium-*.whl && \
     rm /tmp/kohakuterrarium-*.whl && \
     chmod +x /usr/local/bin/kt-aio-entrypoint.sh
 

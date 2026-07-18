@@ -29,3 +29,13 @@
 - 将 session-index 时间门控测试从真实 1ms 睡眠改为可控单调时钟，消除套件负载下的竞态。
 - 将编辑器测试中的 Unix `true` 替换为跨平台 Python 零退出命令；运行时行为未改变。
 - 验证：两个回归点合计 `2 passed`，相关测试文件合计 `51 passed`；修正后的 unit/integration 全量复验 `13287 passed, 13 skipped`。
+
+## 阶段 5：原生与 Docker AIO 部署
+
+- 原生隔离运行时曾在 `127.0.0.1:8121` 前台启动并通过 `/healthz`、`/readyz`、`/api/lab/status` 与根页面冒烟，随后已停止并释放端口。
+- Docker Desktop 已启动，engine `27.2.0`；直接拉取 GHCR `ghcr.io/kohaku-lab/kohakuterrarium:2.0.0` 返回 registry `unauthorized`，未写入或索取任何凭据。
+- 使用 `uv build --wheel` 生成 `dist/kohakuterrarium-2.0.0-py3-none-any.whl`，基于 `docker/Dockerfile.all` 构建本地同名 `2.0.0` 镜像；首次启动发现 Windows CRLF 破坏 shell shebang，已在 AIO/client Dockerfile 构建阶段去 CR，并以 `.gitattributes` 固定 `*.sh` 为 LF。
+- Compose 项目 `kt-clean-refresh` 已实际启动并保持运行：容器 `kt`、端口 `8001`、AIO lab 端口 `8100`，镜像 health `healthy`；live `/healthz`、`/readyz`、`/api/lab/status`、根页面均返回 200，Lab clients 显示 `local-1`。
+- 容器持久卷中的默认模型已设置为 `codex/gpt-5.6-terra`；容器内 `kt doctor` 全部通过。未复制 API/Codex 密钥，实际模型调用仍需操作者在卷/环境中提供认证。
+- Studio 相关 e2e 在修正过时分支断言后 `6 passed in 7.71s`。
+- 收尾验证：6 个 Studio e2e `6 passed in 8.82s`；Ruff 全部通过；Black `1423 files would be left unchanged`；四份 Compose 配置通过；容器保持 `running|healthy`，`/healthz`、`/readyz`、`/api/lab/status` 均返回 200。

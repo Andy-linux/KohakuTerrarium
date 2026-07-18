@@ -600,10 +600,27 @@ class TestApiStudioJourney:
             "ping again",
         ]
         assert regen_msgs[-1]["role"] == "assistant"
-        # The branches route is reachable and returns a list payload.
+        # The branches route exposes the two persisted turns and the
+        # regenerated branch on the second turn.
         resp = client.get(f"{base}/branches")
         assert resp.status_code == 200
-        assert resp.json() == []
+        branch_payload = resp.json()
+        assert [row["turn_index"] for row in branch_payload] == [1, 2]
+        assert branch_payload[0]["selected"] == 1
+        assert branch_payload[1]["latest"] == 2
+        assert branch_payload[1]["selected"] == 2
+        assert {branch["branch_id"] for branch in branch_payload[1]["branches"]} == {
+            1,
+            2,
+        }
+        assert (
+            next(
+                branch
+                for branch in branch_payload[1]["branches"]
+                if branch["branch_id"] == 2
+            )["selected"]
+            is True
+        )
 
         # Stop the session — flushes + closes the .kohakutr file.
         resp = client.delete(f"/api/sessions/active/{session_id}")
