@@ -28,4 +28,4 @@
 - 修复根因后全量 `tests/unit` + `tests/integration` 已运行到结束：`13285 passed, 13 skipped`，仅剩两个与业务无关的 Windows 测试稳定性问题。
 - 将 session-index 时间门控测试从真实 1ms 睡眠改为可控单调时钟，消除套件负载下的竞态。
 - 将编辑器测试中的 Unix `true` 替换为跨平台 Python 零退出命令；运行时行为未改变。
-- 验证：两个回归点合计 `2 passed`，相关测试文件合计 `51 passed`；修正后的 unit/integration 全量复验待执行。
+- 验证：两个回归点合计 `2 passed`，相关测试文件合计 `51 passed`；修正后的 unit/integration 全量复验 `13287 passed, 13 skipped`。
