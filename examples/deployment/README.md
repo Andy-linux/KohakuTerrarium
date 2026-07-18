@@ -1,7 +1,7 @@
 # Deployment examples
 
 Reference Docker compose files and a reverse-proxy template for the
-three KohakuTerrarium 1.5 deployment shapes.
+three KohakuTerrarium 2.0 deployment shapes.
 
 ## Pick a compose file
 

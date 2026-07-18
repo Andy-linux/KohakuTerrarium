@@ -8,3 +8,11 @@
 - 工作分支：`codex/clean-deploy-refresh-20260719`。
 - 运行时原则：沿用现有用户目录，不覆盖；本次使用仓库外隔离运行时目录，不提交密钥、OAuth、会话或日志。
 - 远端分支创建/推送：GitHub API 与 `git push` 均返回 403；当前凭据对目标仓库没有写权限，继续保留本地专用分支并记录该限制。
+
+## 阶段 2：部署资产同步
+
+- 依据：`pyproject.toml` 版本 `2.0.0` 与 `.github/workflows/release.yml` 的 GHCR 命名规则。
+- Compose 镜像已统一为 `ghcr.io/kohaku-lab/kohakuterrarium*:2.0.0`；AIO 修正为无 `-all` 后缀的官方镜像。
+- host + worker 同机 Compose 增加 `/readyz` healthcheck，避免 worker 早于 Lab transport 就绪而连接。
+- 英文/简体中文 Docker 与 systemd 指南、部署示例说明已同步到 2.0.0。
+- 验证：四个 `docker compose -f ... config --quiet` 均通过；Docker daemon 尚未启动，尚未执行容器 pull/up。

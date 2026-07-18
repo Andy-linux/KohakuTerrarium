@@ -9,7 +9,7 @@
 
 services:
   worker:
-    image: ghcr.io/kohaku-blueleaf/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:2.0.0
     container_name: kt-worker
     restart: unless-stopped
     environment:
