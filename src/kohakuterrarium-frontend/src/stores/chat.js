@@ -1398,6 +1398,8 @@ const _chatStoreOptions = {
     branchOperationByTab: {},
     /** Last branch operation error, keyed by tab. */
     branchOperationErrorByTab: {},
+    /** Per-tab terminal-notice latch. Cleared by the next processing_start. */
+    _terminalNoticeByTab: {},
     /** @type {{sessionId: string, model: string, llmName: string, agentName: string, compactThreshold: number, homeNode: string}} Session metadata */
     sessionInfo: {
       sessionId: "",
@@ -2321,7 +2323,10 @@ const _chatStoreOptions = {
           this._appendStreamChunk(source, data.content)
         }
       } else if (data.type === "processing_start") {
-        if (source) this.processingByTab[source] = true
+        if (source) {
+          this.processingByTab[source] = true
+          delete this._terminalNoticeByTab[source]
+        }
         // Update the streaming-branch target whenever the backend
         // tells us which (turn, branch) it just started on. The
         // optimistic prediction we made in regenerate/editMessage
@@ -2588,6 +2593,26 @@ const _chatStoreOptions = {
       queue.splice(idx, 1)
     },
 
+    _settleTerminalActivity(source, { type, title, body }) {
+      if (!source) return
+      if (this._branchResyncTimers[source]) {
+        clearTimeout(this._branchResyncTimers[source])
+        delete this._branchResyncTimers[source]
+      }
+      delete this._branchResyncPendingByTab[source]
+      this.branchOperationByTab[source] = null
+      this._finishStream(source)
+      if (this._terminalNoticeByTab[source]) return
+
+      this._terminalNoticeByTab[source] = type
+      const notifications = useNotificationsStore()
+      notifications.push({
+        level: "info",
+        title,
+        body,
+      })
+    },
+
     _handleActivity(source, data) {
       const at = data.activity_type
       const name = data.name || "unknown"
@@ -2672,6 +2697,27 @@ const _chatStoreOptions = {
         // the agent's flush-after-interrupt) will pick those messages
         // up as fresh inputs.
         this._promoteQueuedMessages(source)
+        this._settleTerminalActivity(source, {
+          type: "interrupt",
+          title: "Generation interrupted",
+          body: `${source} stopped processing.`,
+        })
+        return
+      }
+
+      if (at === "terminated") {
+        const metadata = data.metadata || {}
+        const kind = metadata.kind || data.kind || "terminated"
+        const reason =
+          metadata.reason ||
+          data.reason ||
+          data.detail ||
+          "The generation reached a termination condition."
+        this._settleTerminalActivity(source, {
+          type: "terminated",
+          title: "Generation terminated",
+          body: `${reason} (${kind})`,
+        })
         return
       }
 
@@ -3131,6 +3177,7 @@ const _chatStoreOptions = {
       }
       this.processingByTab[tab] = false
       delete this._branchResyncPendingByTab[tab]
+      this._failBranchOperation(tab, "Branch operation did not appear in canonical history.")
       this._rebuildMessages(tab)
     },
 
@@ -3532,6 +3579,12 @@ const _chatStoreOptions = {
             expectedBranchByTurn: { [realTurn]: realBranch },
           })
         }
+        if (regenResponse?.status === "completed" && this.branchOperationByTab[tab]) {
+          this.branchOperationByTab[tab] = {
+            ...this.branchOperationByTab[tab],
+            httpCompleted: true,
+          }
+        }
         // The regen is committed server-side from here on — resync
         // failures must not roll it back.
         try {
@@ -3732,6 +3785,12 @@ const _chatStoreOptions = {
           })
           this._reconcileBranchOperation(tab, realTurn, editResponse.branch_id)
         }
+        if (editResponse?.status === "completed" && this.branchOperationByTab[tab]) {
+          this.branchOperationByTab[tab] = {
+            ...this.branchOperationByTab[tab],
+            httpCompleted: true,
+          }
+        }
         // The edit is committed server-side from here on — resync
         // failures must not roll it back or reopen the editor.
         try {
@@ -3913,13 +3972,20 @@ const _chatStoreOptions = {
         this.eventsByTab[tab] = _dedupeAdjacentDuplicateEvents(data.events)
         if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
         this._restoreTokenUsage(tab, this.eventsByTab[tab])
-        this._rebuildMessages(tab, fetchedAt)
+        const pendingJobs = this._rebuildMessages(tab, fetchedAt)
         // Advance the applied-history watermark so a later out-of-order
         // response carrying an older snapshot is rejected above.
         if (incomingMax != null) this._appliedMaxEventIdByTab[tab] = incomingMax
         // Restore a running turn's flag (e.g. after a cap-drop forced
         // it off); the false edge stays WS-owned (idle frame).
         if (data.is_processing === true) this.processingByTab[tab] = true
+        const branchOperation = this.branchOperationByTab[tab]
+        if (branchOperation?.httpCompleted) {
+          this.branchOperationByTab[tab] = null
+          if (data.is_processing !== true && Object.keys(pendingJobs || {}).length === 0) {
+            this._finishStream(tab)
+          }
+        }
         delete this._branchResyncPendingByTab[tab]
         return true
       } catch (e) {
@@ -3947,6 +4013,7 @@ const _chatStoreOptions = {
       // tab-owned jobs the history no longer lists; branch-switch
       // rebuilds pass null and only add/merge.
       this._reconcileRunningJobs(tab, pendingJobs, fetchedAt)
+      return pendingJobs
     },
 
     /**
@@ -4361,6 +4428,7 @@ const _chatStoreOptions = {
       this.branchViewByTab = {}
       this.branchOperationByTab = {}
       this.branchOperationErrorByTab = {}
+      this._terminalNoticeByTab = {}
       this._recentUserInputs = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
@@ -4394,6 +4462,7 @@ const _chatStoreOptions = {
       this._wsBuffer = []
       this.branchOperationByTab = {}
       this.branchOperationErrorByTab = {}
+      this._terminalNoticeByTab = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._historyRequestSeqByTab = {}

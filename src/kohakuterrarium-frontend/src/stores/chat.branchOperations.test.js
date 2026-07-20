@@ -1,11 +1,106 @@
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
+
+const apiMocks = vi.hoisted(() => ({
+  getHistory: vi.fn(),
+  regenerate: vi.fn(),
+  editMessage: vi.fn(),
+}))
+
+vi.mock("@/utils/api", () => ({
+  terrariumAPI: {
+    getHistory: apiMocks.getHistory,
+  },
+  agentAPI: {
+    regenerate: apiMocks.regenerate,
+    editMessage: apiMocks.editMessage,
+  },
+}))
+
+function prepareBranchStore() {
+  const chat = useChatStore()
+  chat._instanceId = "session-1"
+  chat._instanceGraphId = "graph-1"
+  chat.activeTab = "main"
+  chat.tabs = ["main"]
+  chat.messagesByTab = {
+    main: [
+      {
+        id: "user-1",
+        role: "user",
+        content: "original",
+        turnIndex: 1,
+        latestBranch: 1,
+      },
+      { id: "assistant-1", role: "assistant", content: "old answer", turnIndex: 1 },
+    ],
+  }
+  chat.eventsByTab = {
+    main: [
+      {
+        type: "user_message",
+        content: "original",
+        event_id: 1,
+        turn_index: 1,
+        branch_id: 1,
+      },
+    ],
+  }
+  chat.branchViewByTab = { main: { 1: 1 } }
+  chat.processingByTab = { main: false }
+  return chat
+}
+
+function completedBranchHistory({ content = "original", pendingJob = false } = {}) {
+  const events = [
+    {
+      type: "processing_start",
+      event_id: 10,
+      turn_index: 1,
+      branch_id: 2,
+    },
+    {
+      type: "user_message",
+      content,
+      event_id: 11,
+      turn_index: 1,
+      branch_id: 2,
+    },
+    {
+      type: "text_chunk",
+      content: "new answer",
+      event_id: 12,
+      turn_index: 1,
+      branch_id: 2,
+    },
+  ]
+  if (pendingJob) {
+    events.push({
+      type: "tool_call",
+      name: "bash",
+      call_id: "job-pending",
+      args: { command: "sleep 10" },
+      event_id: 13,
+      turn_index: 1,
+      branch_id: 2,
+    })
+  } else {
+    events.push({
+      type: "processing_end",
+      event_id: 13,
+      turn_index: 1,
+      branch_id: 2,
+    })
+  }
+  return { events, messages: [], is_processing: false }
+}
 
 describe("chat branch operation state", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    vi.clearAllMocks()
   })
 
   it("reconciles a predicted branch collision from processing_start atomically", () => {
@@ -111,5 +206,74 @@ describe("chat branch operation state", () => {
     expect(chat.branchOperationByTab.alpha).toBeNull()
     expect(chat.branchOperationErrorByTab.alpha).toBe("collision")
     expect(chat.branchOperationByTab.beta.type).toBe("regenerate")
+  })
+
+  it("unlocks regenerate when HTTP and canonical history finish without a WS terminal", async () => {
+    const chat = prepareBranchStore()
+    apiMocks.regenerate.mockResolvedValue({
+      status: "completed",
+      turn_index: 1,
+      branch_id: 2,
+    })
+    apiMocks.getHistory.mockResolvedValue(completedBranchHistory())
+
+    const result = await chat.regenerateLastResponse({ turnIndex: 1 })
+
+    expect(result.ok).toBe(true)
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat.processingByTab.main).toBe(false)
+    expect(chat._streamingBranchByTab.main).toBeUndefined()
+  })
+
+  it("unlocks edit and rerun when HTTP and canonical history finish without a WS terminal", async () => {
+    const chat = prepareBranchStore()
+    apiMocks.editMessage.mockResolvedValue({
+      status: "completed",
+      turn_index: 1,
+      branch_id: 2,
+    })
+    apiMocks.getHistory.mockResolvedValue(completedBranchHistory({ content: "edited" }))
+
+    const result = await chat.editMessage(0, "edited", {
+      turnIndex: 1,
+      latestBranch: 1,
+      userPosition: 0,
+    })
+
+    expect(result.ok).toBe(true)
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat.processingByTab.main).toBe(false)
+    expect(chat._streamingBranchByTab.main).toBeUndefined()
+  })
+
+  it("keeps processing active when canonical branch history still has a pending job", async () => {
+    const chat = prepareBranchStore()
+    apiMocks.regenerate.mockResolvedValue({
+      status: "completed",
+      turn_index: 1,
+      branch_id: 2,
+    })
+    apiMocks.getHistory.mockResolvedValue(completedBranchHistory({ pendingJob: true }))
+
+    const result = await chat.regenerateLastResponse({ turnIndex: 1 })
+
+    expect(result.ok).toBe(true)
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat.processingByTab.main).toBe(true)
+  })
+
+  it("releases a stale branch-operation lock with a visible error", () => {
+    const chat = prepareBranchStore()
+    chat.processingByTab.main = true
+    chat.branchOperationByTab.main = { type: "edit", phase: "accepted" }
+    chat.branchViewByTab.main = { 1: 2 }
+    const pending = { active: true, expectedBranchByTurn: { 1: 2 } }
+    chat._branchResyncPendingByTab.main = pending
+
+    chat._dropStaleBranchOp("main", pending)
+
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat.branchOperationErrorByTab.main).toMatch(/did not appear/i)
+    expect(chat.processingByTab.main).toBe(false)
   })
 })

@@ -182,6 +182,135 @@ describe("chat store — Phase B UI event dispatch", () => {
     expect(chat.messagesByTab.root.length).toBe(0)
   })
 
+  it("interrupt gives one visible notice and clears branch and processing state", () => {
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [] }
+    chat.tabs = ["main"]
+    chat.processingByTab = { main: true }
+    chat.branchOperationByTab.main = { type: "edit", phase: "accepted" }
+    chat._branchResyncPendingByTab.main = {
+      active: true,
+      expectedBranchByTurn: { 1: 2 },
+    }
+    chat._streamingBranchByTab.main = { turnIndex: 1, branchId: 2 }
+    const notifs = useNotificationsStore()
+
+    const frame = {
+      type: "activity",
+      source: "main",
+      activity_type: "interrupt",
+      event_id: 42,
+      detail: "[system] Processing interrupted",
+    }
+    chat._onMessage(frame)
+    chat._onMessage(frame)
+
+    expect(chat.processingByTab.main).toBe(false)
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat._branchResyncPendingByTab.main).toBeUndefined()
+    expect(chat._streamingBranchByTab.main).toBeUndefined()
+    expect(notifs.history).toHaveLength(1)
+    expect(notifs.history[0]).toMatchObject({
+      level: "info",
+      title: "Generation interrupted",
+    })
+  })
+
+  it("allows one new interrupt notice after the next processing turn starts", () => {
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [] }
+    chat.tabs = ["main"]
+    chat.processingByTab = { main: true }
+    const notifs = useNotificationsStore()
+
+    chat._onMessage({
+      type: "activity",
+      source: "main",
+      activity_type: "interrupt",
+      event_id: 42,
+    })
+    chat._onMessage({
+      type: "processing_start",
+      source: "main",
+      turn_index: 2,
+      branch_id: 1,
+    })
+    chat._onMessage({
+      type: "activity",
+      source: "main",
+      activity_type: "interrupt",
+      event_id: 43,
+    })
+
+    expect(notifs.history).toHaveLength(2)
+  })
+
+  it("terminated surfaces metadata kind and reason and clears terminal state", () => {
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [] }
+    chat.tabs = ["main"]
+    chat.processingByTab = { main: true }
+    chat.branchOperationByTab.main = { type: "regenerate", phase: "accepted" }
+    chat._branchResyncPendingByTab.main = {
+      active: true,
+      expectedBranchByTurn: { 3: 2 },
+    }
+    chat._streamingBranchByTab.main = { turnIndex: 3, branchId: 2 }
+    const notifs = useNotificationsStore()
+
+    chat._onMessage({
+      type: "activity",
+      source: "main",
+      activity_type: "terminated",
+      event_id: 50,
+      metadata: {
+        kind: "max_turns",
+        reason: "Maximum turn limit reached.",
+      },
+    })
+
+    expect(chat.processingByTab.main).toBe(false)
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat._branchResyncPendingByTab.main).toBeUndefined()
+    expect(chat._streamingBranchByTab.main).toBeUndefined()
+    expect(notifs.history).toHaveLength(1)
+    expect(notifs.history[0]).toMatchObject({
+      level: "info",
+      title: "Generation terminated",
+    })
+    expect(notifs.history[0].body).toContain("Maximum turn limit reached.")
+    expect(notifs.history[0].body).toContain("max_turns")
+  })
+
+  it("does not repeat a terminated notice for processing_end or interrupt in the same turn", () => {
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [] }
+    chat.tabs = ["main"]
+    chat.processingByTab = { main: true }
+    const notifs = useNotificationsStore()
+
+    chat._onMessage({
+      type: "activity",
+      source: "main",
+      activity_type: "terminated",
+      event_id: 50,
+      metadata: {
+        kind: "keyword",
+        reason: "Termination keyword matched.",
+      },
+    })
+    chat._onMessage({ type: "processing_end", source: "main" })
+    chat._onMessage({
+      type: "activity",
+      source: "main",
+      activity_type: "interrupt",
+      event_id: 51,
+    })
+
+    expect(notifs.history).toHaveLength(1)
+    expect(notifs.history[0].title).toBe("Generation terminated")
+  })
+
   it("_notifyWorkerDisconnect fires toast + markSiteOffline for worker session", () => {
     const chat = useChatStore()
     chat.sessionInfo = { ...chat.sessionInfo, homeNode: "worker-1" }
