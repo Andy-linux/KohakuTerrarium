@@ -66,6 +66,7 @@ async def apply_recipe(
     start: bool = True,
     creature_builder: CreatureBuilder | None = None,
     created_ids: list[str] | None = None,
+    created_graph_ids: list[str] | None = None,
 ) -> GraphTopology:
     """Load a terrarium recipe into ``engine`` and return the resulting
     :class:`GraphTopology`.
@@ -93,6 +94,8 @@ async def apply_recipe(
         graph_id = _topo.new_graph_id()
         engine._topology.graphs[graph_id] = _topo.GraphTopology(graph_id=graph_id)
         engine._environments[graph_id] = Environment(env_id=f"env_{graph_id}")
+        if created_graph_ids is not None:
+            created_graph_ids.append(graph_id)
     env = engine._environments[graph_id]
     _channels.register_engine_handle(env, engine)
 
@@ -156,6 +159,7 @@ async def apply_recipe(
 
     root_creature: Creature | None = None
     if config.root is not None:
+        root_id = _allocate_unique_creature_id(engine, "root")
         root_data = dict(config.root.config_data)
         root_data["name"] = "root"
         root_cfg = CreatureConfig(
@@ -166,7 +170,7 @@ async def apply_recipe(
         root_creature = _build_recipe_creature(
             builder,
             root_cfg,
-            creature_id="root",
+            creature_id=root_id,
             pwd=pwd,
             llm=llm,
             env=env,

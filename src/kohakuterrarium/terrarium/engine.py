@@ -765,26 +765,72 @@ class Terrarium:
         ``created_ids`` collects the id of every creature this call adds
         (for precise rollback by the resume path).
         """
+        recipe_created_ids: list[str] = []
+        recipe_created_graph_ids: list[str] = []
         kwargs = {
             "graph": graph,
             "pwd": pwd if pwd is not None else self._pwd,
             "strict": strict,
             "start": start,
             "creature_builder": creature_builder,
-            "created_ids": created_ids,
+            "created_ids": recipe_created_ids,
+            "created_graph_ids": recipe_created_graph_ids,
         }
         if llm is not None:
             kwargs["llm"] = llm
         topo = None
-        with _checkpoint.suppress(self):
-            topo = await _recipe.apply_recipe(self, recipe, **kwargs)
-            if topo is not None:
-                await _autosession.attach_for_recipe(
-                    self, topo.graph_id, recipe=recipe, session=session
-                )
+        try:
+            with _checkpoint.suppress(self):
+                topo = await _recipe.apply_recipe(self, recipe, **kwargs)
+                if topo is not None:
+                    await _autosession.attach_for_recipe(
+                        self, topo.graph_id, recipe=recipe, session=session
+                    )
+        except BaseException:
+            if created_ids is not None:
+                created_ids.extend(recipe_created_ids)
+            await self._rollback_recipe_apply(
+                recipe_created_ids, recipe_created_graph_ids
+            )
+            raise
+        if created_ids is not None:
+            created_ids.extend(recipe_created_ids)
         if topo is not None:
             await _checkpoint.checkpoint(self, topo.graph_id)
         return topo
+
+    async def _rollback_recipe_apply(
+        self,
+        creature_ids: list[str],
+        graph_ids: list[str],
+    ) -> None:
+        """Best-effort rollback for objects created by one recipe apply.
+
+        Exact IDs are recorded by ``recipe.apply_recipe`` as each mutation
+        succeeds.  This avoids broad graph scans that could remove a creature
+        added concurrently by another task.
+        """
+        for cid in reversed(creature_ids):
+            if cid not in self._creatures:
+                continue
+            try:
+                await self.remove_creature(cid)
+            except Exception:
+                logger.warning(
+                    "recipe rollback: remove_creature failed",
+                    creature_id=cid,
+                    exc_info=True,
+                )
+        for gid in graph_ids:
+            graph_state = self._topology.graphs.get(gid)
+            if graph_state is not None and graph_state.creature_ids:
+                continue
+            self._topology.graphs.pop(gid, None)
+            self._environments.pop(gid, None)
+            _checkpoint.discard(self, gid)
+            if self._drive_runtime is not None:
+                self._drive_runtime.registry.drop_graph(gid)
+        _wiring.install_output_wiring_resolver(self)
 
     # ------------------------------------------------------------------
     # lifecycle

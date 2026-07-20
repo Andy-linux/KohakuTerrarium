@@ -122,6 +122,21 @@ class TestResolveHandle:
         r = TerrariumOutputWiringResolver({})
         assert r._resolve_handle("nope") is None
 
+    def test_same_logical_name_prefers_source_graph(self):
+        first_alice = _FakeCreature("alice", graph_id="g1", creature_id="alice")
+        first_bob = _FakeCreature("bob", graph_id="g1", creature_id="bob")
+        second_alice = _FakeCreature("alice", graph_id="g2", creature_id="alice_2")
+        second_bob = _FakeCreature("bob", graph_id="g2", creature_id="bob_2")
+        creatures = {
+            creature.creature_id: creature
+            for creature in (first_alice, first_bob, second_alice, second_bob)
+        }
+        resolver = TerrariumOutputWiringResolver(creatures)
+
+        resolved = resolver._resolve_target("bob", source="alice_2")
+
+        assert resolved is second_bob.agent
+
 
 # ── _target_identity ─────────────────────────────────────────────
 

@@ -519,6 +519,7 @@ class TestApplyRecipe:
             start=True,
             creature_builder=None,
             created_ids=None,
+            created_graph_ids=None,
         ):
             captured["recipe"] = recipe
             captured["pwd"] = pwd

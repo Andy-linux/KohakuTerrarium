@@ -79,7 +79,7 @@ class TerrariumOutputWiringResolver:
                 self._warn_once(target, "terrarium has no root agent configured")
             return root_agent
 
-        handle = self._resolve_handle(target)
+        handle = self._resolve_handle(target, source=source)
         if handle is None:
             if not self._has_cross_node_peer(target):
                 self._warn_once(target, "no such creature in this terrarium")
@@ -110,16 +110,53 @@ class TerrariumOutputWiringResolver:
         )
         return True
 
-    def _resolve_handle(self, target: str):
+    @staticmethod
+    def _matches_target(creature: Any, target: str) -> bool:
+        if getattr(creature, "creature_id", None) == target:
+            return True
+        if getattr(creature, "name", None) == target:
+            return True
+        agent = getattr(creature, "agent", None)
+        config = getattr(agent, "config", None)
+        return getattr(config, "name", None) == target
+
+    def _resolve_handle(self, target: str, *, source: str | None = None):
+        """Resolve ``target`` within the emitting creature's graph first.
+
+        Recipe instances intentionally keep their logical role names while
+        their engine-global creature IDs gain ``_2`` / ``_3`` suffixes.
+        A global name scan therefore crosses graph boundaries when two
+        instances of the same recipe run together.  The source ID is present
+        on every live output-wiring emission, so use its graph as the routing
+        scope and retain the old global fallback only for legacy callers that
+        do not provide a source.
+        """
+        source_handle = self._creatures.get(source or "")
+        if source_handle is None and source:
+            source_handle = next(
+                (
+                    creature
+                    for creature in self._creatures.values()
+                    if getattr(creature, "creature_id", None) == source
+                ),
+                None,
+            )
+        source_graph = getattr(source_handle, "graph_id", None)
+
+        if source_graph is not None:
+            for creature in self._creatures.values():
+                if (
+                    getattr(creature, "graph_id", None) == source_graph
+                    and self._matches_target(creature, target)
+                ):
+                    return creature
+            return None
+
         handle = self._creatures.get(target)
         if handle is not None:
             return handle
         for creature in self._creatures.values():
-            if getattr(creature, "name", None) == target:
-                return creature
-            agent = getattr(creature, "agent", None)
-            config = getattr(agent, "config", None)
-            if getattr(config, "name", None) == target:
+            if self._matches_target(creature, target):
                 return creature
         return None
 

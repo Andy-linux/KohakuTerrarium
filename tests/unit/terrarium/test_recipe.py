@@ -7,6 +7,8 @@ shape, which our fake satisfies.
 
 from pathlib import Path
 
+import pytest
+
 
 from kohakuterrarium.terrarium import recipe as recipe_mod
 from kohakuterrarium.terrarium.config import (
@@ -138,6 +140,63 @@ class TestApplyRecipe:
             # bob got send edge on report_to_root.
             bob = engine.get_creature("bob")
             assert "report_to_root" in bob.send_channels
+        finally:
+            await engine.shutdown()
+
+    async def test_two_rooted_recipes_get_graph_scoped_root_ids(self):
+        engine = Terrarium()
+        try:
+            rooted = _recipe(
+                creatures=[_creature_cfg("worker")],
+                root=RootConfig(config_data={"name": "root"}, base_dir=Path(".")),
+            )
+
+            first = await engine.apply_recipe(
+                rooted, creature_builder=_fake_builder, session=False
+            )
+            second = await engine.apply_recipe(
+                rooted, creature_builder=_fake_builder, session=False
+            )
+
+            assert first.graph_id != second.graph_id
+            assert first.creature_ids == {"root", "worker"}
+            assert second.creature_ids == {"root_2", "worker_2"}
+            assert engine.get_creature("root").is_privileged is True
+            assert engine.get_creature("root_2").is_privileged is True
+            assert engine.get_creature("root").graph_id == first.graph_id
+            assert engine.get_creature("root_2").graph_id == second.graph_id
+        finally:
+            await engine.shutdown()
+
+    async def test_fresh_recipe_failure_rolls_back_only_new_graph(self):
+        engine = Terrarium()
+        try:
+            existing = await engine.apply_recipe(
+                _recipe(creatures=[_creature_cfg("existing")]),
+                creature_builder=_fake_builder,
+                session=False,
+            )
+            graphs_before = set(engine._topology.graphs)
+
+            def fail_on_root(cfg, *, creature_id, pwd=None, **kw):
+                if cfg.name == "root":
+                    raise RuntimeError("root build failed")
+                return _fake_builder(cfg, creature_id=creature_id, pwd=pwd, **kw)
+
+            rooted = _recipe(
+                creatures=[_creature_cfg("worker")],
+                root=RootConfig(config_data={"name": "root"}, base_dir=Path(".")),
+            )
+            with pytest.raises(RuntimeError, match="root build failed"):
+                await engine.apply_recipe(
+                    rooted, creature_builder=fail_on_root, session=False
+                )
+
+            assert set(engine._topology.graphs) == graphs_before
+            assert engine.get_graph(existing.graph_id).creature_ids == {"existing"}
+            assert engine.get_creature("existing").graph_id == existing.graph_id
+            with pytest.raises(KeyError):
+                engine.get_creature("worker")
         finally:
             await engine.shutdown()
 
