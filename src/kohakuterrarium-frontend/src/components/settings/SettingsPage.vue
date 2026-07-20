@@ -829,13 +829,14 @@ async function handleSavePreset(payload) {
 }
 
 async function handleSetDefault(preset) {
-  if (!preset || !preset.name) return
+  if (!preset?.name || !preset?.provider) return
+  const selector = presetKey(preset)
   try {
-    await settingsAPI.setDefaultModel(preset.name)
+    await settingsAPI.setDefaultModel(selector)
     ElMessage.success(t("settings.models.defaultSet", { name: preset.name }))
     await loadPresets()
     // Refresh the editor's bound preset so the badge flips.
-    const refreshed = (presets.value || []).find((p) => p.name === preset.name && p.provider === preset.provider)
+    const refreshed = allPresets.value.find((p) => presetKey(p) === selector)
     if (refreshed) editorPreset.value = refreshed
   } catch (err) {
     ElMessage.error(err.response?.data?.detail || t("settings.models.defaultSetFailed"))
