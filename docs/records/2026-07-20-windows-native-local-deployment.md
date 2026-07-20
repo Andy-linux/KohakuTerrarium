@@ -51,3 +51,48 @@
   import hygiene 通过。
 - 旧 `C:\Users\Lin\.kohakuterrarium` 内容未删除，避免误删历史状态；新 daemon
   不再向其中写入 runtime 文件。
+
+## Milestone 5：原生入口验收
+
+- Windows standalone daemon 正在运行：
+  - URL：`http://127.0.0.1:8001`
+  - PID：54772
+  - executable：`G:\KohakuTerrarium\.venv\Scripts\python.exe`
+  - state：`G:\KohakuTerrarium\config\run\web.json`
+  - log：`G:\KohakuTerrarium\config\run\web.log`
+- `/healthz` 返回 `{"status":"ok"}`，首页返回 HTTP 200 并包含 Vue `#app`
+  挂载点。
+- Playwright 真实浏览器验收：
+  - 页面标题为 KohakuTerrarium；
+  - New creature 对话框显示全部 7 个官方 creature；
+  - New terrarium 对话框显示全部 4 个官方 recipe；
+  - standalone 探测 `/api/nodes` 的 404 为现有模式契约，不影响页面。
+- package refs 已由 Windows Python 解析到 G 盘：
+  - `@kt-biome/creatures/general`
+  - `@kt-biome/terrariums/swe_team`
+- `kt-cli --help`、`kt-tui --help` 通过；Docker 当前无运行中的容器，本次部署
+  未调用 WSL。
+
+## 日常启动命令
+
+```powershell
+# Web 前端：已在后台运行
+kt serve status
+start http://127.0.0.1:8001
+
+# 停止 / 重新启动前端
+kt serve stop
+kt serve start --host 127.0.0.1 --port 8001
+
+# Rich CLI
+kt-cli
+kt-cli @kt-biome/creatures/general
+
+# Textual TUI
+kt-tui
+kt-tui @kt-biome/creatures/general
+
+# 也可使用统一入口
+kt cli
+kt tui
+```
