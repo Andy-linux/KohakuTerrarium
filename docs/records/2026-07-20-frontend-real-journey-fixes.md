@@ -114,6 +114,15 @@ Playwright 使用当前分支构建和 standalone 服务完成真实页面验证
 
 验证：`2 passed`，Ruff 通过。
 
+## Review fix 2：远端与 cluster 运行状态
+
+- 远端 session listing 使用已由 live refresh 更新的 `meta.running`，不再硬编码
+  Running。
+- cluster listing 的 running 按所有成员 `any(running)` 聚合，主成员停止但其他成员
+  仍运行时保持 Running，全部停止后才显示 idle。
+
+验证：`51 passed`，Ruff 通过。
+
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
 
 ## Milestone 4：全量门禁结构修复

@@ -386,7 +386,7 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
             SessionListing(
                 session_id=sid,
                 name=meta.get("name", sid),
-                running=True,
+                running=bool(meta.get("running", True)),
                 creatures=1,
                 node_id=meta.get("on_node", "_host"),
             )

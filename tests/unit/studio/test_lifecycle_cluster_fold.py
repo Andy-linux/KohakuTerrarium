@@ -108,11 +108,13 @@ class TestFoldSessionCreatures:
                     "name": "alpha",
                     "on_node": "w1",
                     "creature_id": "alpha_cid",
+                    "running": False,
                 },
                 "gb": {
                     "name": "bravo",
                     "on_node": "w2",
                     "creature_id": "bravo_cid",
+                    "running": True,
                 },
             },
         )
@@ -302,3 +304,4 @@ class TestListSessionsClusterFold:
         primary = min(["ga", "gb"])
         assert listings[0].session_id == primary
         assert listings[0].creatures == 2
+        assert listings[0].running is True

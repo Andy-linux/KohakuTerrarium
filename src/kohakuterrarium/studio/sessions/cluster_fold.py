@@ -53,6 +53,7 @@ def fold_session_listings(
         return meta_listings
     primaries: dict[str, SessionListing] = {}
     primary_counts: dict[str, int] = {}
+    primary_running: dict[str, bool] = {}
     passthrough: list[SessionListing] = []
     for listing in meta_listings:
         primary = mapping.get(listing.session_id)
@@ -60,6 +61,7 @@ def fold_session_listings(
             passthrough.append(listing)
             continue
         primary_counts[primary] = primary_counts.get(primary, 0) + listing.creatures
+        primary_running[primary] = primary_running.get(primary, False) or listing.running
         if listing.session_id == primary:
             primaries[primary] = listing
     folded: list[SessionListing] = []
@@ -72,7 +74,7 @@ def fold_session_listings(
             SessionListing(
                 session_id=proto.session_id,
                 name=proto.name,
-                running=proto.running,
+                running=primary_running[primary],
                 creatures=count,
                 node_id=proto.node_id,
             )

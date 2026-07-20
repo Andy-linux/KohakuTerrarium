@@ -294,9 +294,11 @@ class TestListGetSession:
             lifecycle.meta_for(svc)["remote-sid"] = {
                 "name": "remote-sess",
                 "on_node": "worker-1",
+                "running": False,
             }
             out = lifecycle.list_sessions(svc)
-            assert any(s.session_id == "remote-sid" for s in out)
+            remote = next(s for s in out if s.session_id == "remote-sid")
+            assert remote.running is False
         finally:
             await t.shutdown()
 
