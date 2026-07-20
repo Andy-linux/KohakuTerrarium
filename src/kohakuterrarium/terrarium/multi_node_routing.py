@@ -4,7 +4,8 @@
 lock-step with worker membership:
 
 - ``_home``: ``creature_id → node_id``.
-- ``_creature_name_cache``: ``name → (node_id, creature_id)``.
+- ``_creature_name_cache``: ``name`` or ``(graph_id, name)`` →
+  ``(node_id, creature_id)``.
 - ``_cluster_links``: ``frozenset[(node_id, graph_id)]`` pairs.
 - ``_cross_subs``: per-subscription refcount keyed by ``(my_node,
   peer_node, graph_id, channel)``.
@@ -104,7 +105,9 @@ async def list_creatures_fanout(
     )
 
     # Start from the prior cache so failing workers' entries survive.
-    merged_cache: dict[str, tuple[str, str]] = dict(service._creature_name_cache)
+    merged_cache: dict[str | tuple[str, str], tuple[str, str]] = dict(
+        service._creature_name_cache
+    )
     # For workers that successfully reported, their list IS
     # authoritative — drop any stale entries we may have for them
     # before re-adding what they reported now.
@@ -123,6 +126,12 @@ async def list_creatures_fanout(
             service._home[c.creature_id] = node_id
             merged_cache[c.name] = (node_id, c.creature_id)
             merged_cache[c.creature_id] = (node_id, c.creature_id)
+            # Unqualified names are retained for legacy callers, but they are
+            # inherently ambiguous when two recipe instances reuse role
+            # names. Output wiring supplies its source graph and resolves
+            # through these graph-qualified rows instead.
+            merged_cache[(c.graph_id, c.name)] = (node_id, c.creature_id)
+            merged_cache[(c.graph_id, c.creature_id)] = (node_id, c.creature_id)
     # Atomic swap so concurrent reads of the cache never see a
     # half-built dict.  The resolver is sync and reads this attribute
     # without a lock.

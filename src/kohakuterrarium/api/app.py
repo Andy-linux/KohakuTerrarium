@@ -385,14 +385,42 @@ def _parse_bind(bind: str) -> tuple[str, int]:
 
 
 def _make_output_wire_target_resolver(service: MultiNodeTerrariumService):
-    """Build a non-blocking target lookup from cached creature locations.
+    """Build a graph-scoped lookup from cached creature locations.
 
     Cache misses return ``None`` because this synchronous resolver cannot perform
     the asynchronous discovery needed to refresh the service cache.
     """
 
-    def resolve(target_name: str) -> tuple[str, str] | None:
+    def resolve(
+        target_name: str,
+        *,
+        source_graph_id: str | None = None,
+    ) -> tuple[str, str] | None:
         cache = getattr(service, "_creature_name_cache", None) or {}
+        if source_graph_id:
+            entry = cache.get((source_graph_id, target_name))
+            if entry is not None:
+                return entry
+
+            # A Laboratory cluster can represent one logical Terrarium with a
+            # distinct graph on each worker. Restrict lookup to the connected
+            # component containing the emitter so a second, same-recipe
+            # cluster cannot capture this event by name.
+            from kohakuterrarium.terrarium.multi_node_cluster import cluster_groups
+
+            for graph_ids in cluster_groups(service).values():
+                if source_graph_id not in graph_ids:
+                    continue
+                matches = {
+                    cache[(graph_id, target_name)]
+                    for graph_id in graph_ids
+                    if (graph_id, target_name) in cache
+                }
+                # Fail closed if a malformed cluster contains more than one
+                # creature with the same logical role name.
+                return next(iter(matches)) if len(matches) == 1 else None
+            return None
+
         entry = cache.get(target_name)
         if entry is not None:
             return entry

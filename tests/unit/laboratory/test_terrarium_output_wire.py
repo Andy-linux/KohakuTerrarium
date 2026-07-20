@@ -404,6 +404,40 @@ class TestHostRelay:
             assert n["type"] == "inject"
             assert n["body"]["relayed"] is True
             assert n["body"]["target_name"] == "alpha"
+            assert n["body"]["target_creature_id"] == "cid-x"
+        finally:
+            adapter.detach()
+            await t.shutdown()
+
+    async def test_relay_resolves_with_source_graph_and_pins_target_id(self):
+        t = await TestTerrariumBuilder().build()
+        notifier = _FakeNotifier()
+        lookups = []
+
+        def resolve(name, *, source_graph_id=None):
+            lookups.append((name, source_graph_id))
+            return ("worker-2", "bob-in-this-cluster")
+
+        try:
+            adapter = TerrariumOutputWireAdapter(t, notifier)
+            adapter.set_target_resolver(resolve)
+            msg = _app_msg(
+                "inject",
+                {
+                    "target_name": "bob",
+                    "source": "alice-a",
+                    "source_graph_id": "graph-a",
+                    "content": "hello",
+                },
+            )
+
+            out = await adapter._dispatch(msg)
+
+            assert out == {"delivered": True, "relayed": "worker-2"}
+            assert lookups == [("bob", "graph-a")]
+            assert notifier.notifications[0]["body"]["target_creature_id"] == (
+                "bob-in-this-cluster"
+            )
         finally:
             adapter.detach()
             await t.shutdown()

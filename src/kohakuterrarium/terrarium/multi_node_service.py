@@ -120,11 +120,13 @@ class MultiNodeTerrariumService(
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
         self._drive_routes = DriveRouteCache()  # drive/delivery/proposal → home
-        # name → (node_id, creature_id).  Populated as a side effect of
-        # ``list_creatures``.  Read by the controller's
+        # name or (graph_id, name) → (node_id, creature_id). Populated as
+        # a side effect of ``list_creatures``. Read by the controller's
         # :class:`TerrariumOutputWireAdapter` target resolver to route
         # cross-node output-wiring emits without an async hop.
-        self._creature_name_cache: dict[str, tuple[str, str]] = {}
+        self._creature_name_cache: dict[
+            str | tuple[str, str], tuple[str, str]
+        ] = {}
         # Cross-node subscription bookkeeping — keyed by
         # ``(my_node, peer_node, graph_id, channel)`` to a refcount.
         self._cross_subs: dict[tuple[str, str, str, str], int] = {}

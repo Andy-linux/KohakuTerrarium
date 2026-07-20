@@ -141,6 +141,20 @@ Playwright 使用当前分支构建和 standalone 服务完成真实页面验证
 
 验证：相关 chat 状态机 `29 passed`；ESLint 无错误。
 
+## Review fix 5：跨节点同名角色精确路由
+
+- worker 的 output-wiring 转发载荷新增 `source_graph_id`，宿主机不再只按裸角色名
+  选择目标。
+- 多节点 creature cache 同时保留 `(graph_id, name)` 与
+  `(graph_id, creature_id)` 精确索引；旧的裸名称索引仅用于无来源上下文的兼容调用。
+- 宿主机仅在源 graph 所属 cluster 内查找目标；同一 cluster 内仍有多个同名目标时
+  fail closed，不猜测、不跨会话发送。
+- 宿主机向目标 worker 转发时附上 `target_creature_id`，目标 worker 以精确 ID
+  投递，避免本机也存在同名角色时误选。
+
+验证：相关 API、Laboratory、multi-node 与 output-wiring 单测 `91 passed`；
+Ruff、`git diff --check` 通过。
+
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
 
 ## Milestone 4：全量门禁结构修复

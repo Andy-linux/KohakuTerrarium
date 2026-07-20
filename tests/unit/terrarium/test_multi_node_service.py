@@ -323,6 +323,21 @@ class TestListCreatures:
         await svc.list_creatures()
         assert svc._creature_name_cache["alice"] == ("w1", "c1")
         assert svc._creature_name_cache["c1"] == ("w1", "c1")
+        assert svc._creature_name_cache[("g", "alice")] == ("w1", "c1")
+        assert svc._creature_name_cache[("g", "c1")] == ("w1", "c1")
+
+    async def test_duplicate_names_keep_graph_qualified_routes(self):
+        svc = _make_service(
+            remote_specs={
+                "w1": [_info("bob-a", name="bob", graph_id="graph-a")],
+                "w2": [_info("bob-b", name="bob", graph_id="graph-b")],
+            }
+        )
+
+        await svc.list_creatures()
+
+        assert svc._creature_name_cache[("graph-a", "bob")] == ("w1", "bob-a")
+        assert svc._creature_name_cache[("graph-b", "bob")] == ("w2", "bob-b")
 
     async def test_remote_failure_swallowed(self):
         svc = _make_service(remote_specs={"w1": []})

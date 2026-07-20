@@ -50,6 +50,81 @@ class TestMakeOutputWireTargetResolver:
         resolver = app_mod._make_output_wire_target_resolver(_Svc())
         assert resolver("anyone") is None
 
+    def test_source_graph_isolates_duplicate_names(self):
+        class _Svc:
+            _creature_name_cache = {
+                "bob": ("worker-2", "bob-b"),
+                ("graph-a", "bob"): ("worker-1", "bob-a"),
+                ("graph-b", "bob"): ("worker-2", "bob-b"),
+            }
+            _cluster_links = set()
+
+        resolver = app_mod._make_output_wire_target_resolver(_Svc())
+        assert resolver("bob", source_graph_id="graph-a") == (
+            "worker-1",
+            "bob-a",
+        )
+        assert resolver("bob", source_graph_id="graph-b") == (
+            "worker-2",
+            "bob-b",
+        )
+
+    def test_source_cluster_finds_target_without_crossing_clusters(self):
+        class _Svc:
+            _creature_name_cache = {
+                ("source-a", "alice"): ("worker-1", "alice-a"),
+                ("target-a", "bob"): ("worker-2", "bob-a"),
+                ("target-b", "bob"): ("worker-4", "bob-b"),
+            }
+            _cluster_links = {
+                frozenset(
+                    {
+                        ("worker-1", "source-a"),
+                        ("worker-2", "target-a"),
+                    }
+                ),
+                frozenset(
+                    {
+                        ("worker-3", "source-b"),
+                        ("worker-4", "target-b"),
+                    }
+                ),
+            }
+
+        resolver = app_mod._make_output_wire_target_resolver(_Svc())
+        assert resolver("bob", source_graph_id="source-a") == (
+            "worker-2",
+            "bob-a",
+        )
+        assert resolver("bob", source_graph_id="source-b") == (
+            "worker-4",
+            "bob-b",
+        )
+
+    def test_ambiguous_name_inside_cluster_fails_closed(self):
+        class _Svc:
+            _creature_name_cache = {
+                ("target-a", "bob"): ("worker-2", "bob-a"),
+                ("target-b", "bob"): ("worker-3", "bob-b"),
+            }
+            _cluster_links = {
+                frozenset(
+                    {
+                        ("worker-1", "source"),
+                        ("worker-2", "target-a"),
+                    }
+                ),
+                frozenset(
+                    {
+                        ("worker-2", "target-a"),
+                        ("worker-3", "target-b"),
+                    }
+                ),
+            }
+
+        resolver = app_mod._make_output_wire_target_resolver(_Svc())
+        assert resolver("bob", source_graph_id="source") is None
+
 
 # ── create_app ─────────────────────────────────────────────────
 

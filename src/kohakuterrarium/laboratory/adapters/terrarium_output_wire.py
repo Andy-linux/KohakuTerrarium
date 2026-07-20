@@ -29,7 +29,7 @@ class TerrariumOutputWireAdapter:
     def __init__(self, engine: Terrarium, lab_node: LabNotifier) -> None:
         self._engine = engine
         self._node = lab_node
-        self._target_resolver: Callable[[str], tuple[str, str] | None] | None = None
+        self._target_resolver: Callable[..., tuple[str, str] | None] | None = None
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         engine._output_wire_adapter = self
         logger.info("lab adapter registered", namespace=self.NAMESPACE)
@@ -42,12 +42,34 @@ class TerrariumOutputWireAdapter:
         logger.info("lab adapter detached", namespace=self.NAMESPACE)
 
     def set_target_resolver(
-        self, resolver: Callable[[str], tuple[str, str] | None]
+        self, resolver: Callable[..., tuple[str, str] | None]
     ) -> None:
         """Install the host's target-name to home-node lookup."""
         self._target_resolver = resolver
 
-    def peer_for_target(self, target_name: str) -> str | None:
+    def _resolve_target_route(
+        self,
+        target_name: str,
+        *,
+        source_graph_id: str | None = None,
+    ) -> tuple[str, str] | None:
+        if self._target_resolver is None:
+            return None
+        try:
+            return self._target_resolver(
+                target_name,
+                source_graph_id=source_graph_id,
+            )
+        except TypeError:
+            # Third-party/older host resolvers accepted only the target name.
+            return self._target_resolver(target_name)
+
+    def peer_for_target(
+        self,
+        target_name: str,
+        *,
+        source_graph_id: str | None = None,
+    ) -> str | None:
         """Return the remote route for a target, if one is required.
 
         Workers return ``"_host"`` because only the host knows cluster-wide
@@ -58,7 +80,10 @@ class TerrariumOutputWireAdapter:
             # Workers lack cluster placement data, so the host is their relay.
             return "_host"
         try:
-            entry = self._target_resolver(target_name)
+            entry = self._resolve_target_route(
+                target_name,
+                source_graph_id=source_graph_id,
+            )
         except Exception:
             logger.exception("output_wire target resolver crashed")
             return None
@@ -119,19 +144,27 @@ class TerrariumOutputWireAdapter:
         target_name = body.get("target_name", "")
         if not target_name:
             raise ValueError("target_name required")
-        target_agent = self._resolve_local_agent(target_name)
+        target_identity = body.get("target_creature_id") or target_name
+        target_agent = self._resolve_local_agent(target_identity)
         if target_agent is None:
             # Only the host can resolve a miss to another peer. The marker
             # prevents a misplaced target from being forwarded repeatedly.
             if self._target_resolver is not None and not body.get("relayed"):
                 try:
-                    entry = self._target_resolver(target_name)
+                    entry = self._resolve_target_route(
+                        target_name,
+                        source_graph_id=body.get("source_graph_id"),
+                    )
                 except Exception:
                     entry = None
                 if entry is not None:
-                    peer_node, _ = entry
+                    peer_node, target_creature_id = entry
                     if peer_node and peer_node != "_host":
-                        relayed_body = {**body, "relayed": True}
+                        relayed_body = {
+                            **body,
+                            "target_creature_id": target_creature_id,
+                            "relayed": True,
+                        }
                         await self.forward_event(peer_node, relayed_body)
                         return {"delivered": True, "relayed": peer_node}
             raise KeyError(f"no creature named {target_name!r} on this node")

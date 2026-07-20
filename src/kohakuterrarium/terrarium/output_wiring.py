@@ -75,18 +75,31 @@ class TerrariumOutputWiringResolver:
         """
         if target == ROOT_TARGET:
             root_agent = self._resolve_graph_root_agent(source)
-            if root_agent is None and not self._has_cross_node_peer(target):
+            if root_agent is None and not self._has_cross_node_peer(target, source):
                 self._warn_once(target, "terrarium has no root agent configured")
             return root_agent
 
         handle = self._resolve_handle(target, source=source)
         if handle is None:
-            if not self._has_cross_node_peer(target):
+            if not self._has_cross_node_peer(target, source):
                 self._warn_once(target, "no such creature in this terrarium")
             return None
         return handle.agent
 
-    def _has_cross_node_peer(self, target: str) -> bool:
+    def _source_graph_id(self, source: str | None) -> str | None:
+        source_handle = self._creatures.get(source or "")
+        if source_handle is None and source:
+            source_handle = next(
+                (
+                    creature
+                    for creature in self._creatures.values()
+                    if getattr(creature, "creature_id", None) == source
+                ),
+                None,
+            )
+        return getattr(source_handle, "graph_id", None)
+
+    def _has_cross_node_peer(self, target: str, source: str | None = None) -> bool:
         """Return True iff a cross-node forwarder claims this target.
 
         When True, also emit a DEBUG log noting the forward. Used by
@@ -98,7 +111,14 @@ class TerrariumOutputWiringResolver:
         if forwarder is None:
             return False
         try:
-            peer = forwarder.peer_for_target(target)
+            source_graph_id = self._source_graph_id(source)
+            try:
+                peer = forwarder.peer_for_target(
+                    target,
+                    source_graph_id=source_graph_id,
+                )
+            except TypeError:
+                peer = forwarder.peer_for_target(target)
         except Exception:
             return False
         if peer is None:
@@ -225,7 +245,14 @@ class TerrariumOutputWiringResolver:
                 # client mode); standalone runs miss and skip as before.
                 forwarder = getattr(self._engine, "_output_wire_adapter", None)
                 if forwarder is not None:
-                    peer = forwarder.peer_for_target(entry.to)
+                    source_graph_id = self._source_graph_id(source)
+                    try:
+                        peer = forwarder.peer_for_target(
+                            entry.to,
+                            source_graph_id=source_graph_id,
+                        )
+                    except TypeError:
+                        peer = forwarder.peer_for_target(entry.to)
                     if peer is not None:
                         delivered_content = content if entry.with_content else ""
                         prompt_text = render_prompt(
@@ -242,6 +269,7 @@ class TerrariumOutputWiringResolver:
                                 {
                                     "target_name": entry.to,
                                     "source": source,
+                                    "source_graph_id": source_graph_id,
                                     "content": delivered_content,
                                     "with_content": bool(entry.with_content),
                                     "source_event_type": source_event_type,

@@ -78,8 +78,10 @@ class _Forwarder:
     def __init__(self, peer):
         self._peer = peer
         self.forwarded = []
+        self.lookups = []
 
-    def peer_for_target(self, name):
+    def peer_for_target(self, name, *, source_graph_id=None):
+        self.lookups.append((name, source_graph_id))
         return self._peer
 
     async def forward_event(self, peer, payload):
@@ -107,6 +109,27 @@ class TestEmitCrossNodeForward:
         assert payload["target_name"] == "remote_bob"
         assert payload["content"] == "payload"
         assert payload["turn_index"] == 3
+
+    async def test_forward_includes_source_graph_scope(self):
+        alice = _FakeCreature("alice", graph_id="graph-a", creature_id="alice-a")
+        forwarder = _Forwarder(peer="node-2")
+        engine = SimpleNamespace(_output_wire_adapter=forwarder)
+        r = TerrariumOutputWiringResolver(
+            {"alice-a": alice},
+            engine=engine,
+        )
+
+        await r.emit(
+            source="alice-a",
+            content="scoped",
+            source_event_type="text",
+            turn_index=4,
+            entries=[OutputWiringEntry(to="bob")],
+        )
+        await asyncio.sleep(0.05)
+
+        assert ("bob", "graph-a") in forwarder.lookups
+        assert forwarder.forwarded[0][1]["source_graph_id"] == "graph-a"
 
     async def test_unknown_target_no_peer_is_skipped(self):
         """When the forwarder has no peer for the name, the emission is
