@@ -99,6 +99,7 @@ function completedBranchHistory({ content = "original", pendingJob = false } = {
 
 describe("chat branch operation state", () => {
   beforeEach(() => {
+    vi.useRealTimers()
     setActivePinia(createPinia())
     vi.clearAllMocks()
   })
@@ -275,5 +276,62 @@ describe("chat branch operation state", () => {
     expect(chat.branchOperationByTab.main).toBeNull()
     expect(chat.branchOperationErrorByTab.main).toMatch(/did not appear/i)
     expect(chat.processingByTab.main).toBe(false)
+  })
+
+  it("performs the final canonical resync before declaring the branch stale", async () => {
+    vi.useFakeTimers()
+    const chat = prepareBranchStore()
+    chat.processingByTab.main = true
+    chat.branchOperationByTab.main = {
+      type: "regenerate",
+      phase: "accepted",
+      httpCompleted: true,
+    }
+    chat.branchViewByTab.main = { 1: 2 }
+    chat._branchResyncPendingByTab.main = {
+      active: true,
+      retries: 40,
+      expectedBranchByTurn: { 1: 2 },
+    }
+    apiMocks.getHistory.mockResolvedValue(completedBranchHistory())
+
+    chat._scheduleBranchResync("main")
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(apiMocks.getHistory).toHaveBeenCalledOnce()
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat.branchOperationErrorByTab.main).toBeFalsy()
+    expect(chat.processingByTab.main).toBe(false)
+  })
+
+  it("declares the branch stale only after the final resync remains incomplete", async () => {
+    vi.useFakeTimers()
+    const chat = prepareBranchStore()
+    chat.processingByTab.main = true
+    chat.branchOperationByTab.main = {
+      type: "regenerate",
+      phase: "accepted",
+      httpCompleted: true,
+    }
+    chat.branchViewByTab.main = { 1: 2 }
+    chat._branchResyncPendingByTab.main = {
+      active: true,
+      retries: 40,
+      expectedBranchByTurn: { 1: 2 },
+    }
+    apiMocks.getHistory.mockResolvedValue({
+      events: chat.eventsByTab.main,
+      messages: [],
+      is_processing: false,
+    })
+
+    chat._scheduleBranchResync("main")
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(apiMocks.getHistory).toHaveBeenCalledOnce()
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat.branchOperationErrorByTab.main).toMatch(/did not appear/i)
+    expect(chat.processingByTab.main).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

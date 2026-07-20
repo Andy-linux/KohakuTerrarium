@@ -3132,19 +3132,23 @@ const _chatStoreOptions = {
       this._branchResyncTimers[tab] = setTimeout(async () => {
         delete this._branchResyncTimers[tab]
         const pending = this._branchResyncPendingByTab[tab]
+        let finalAttempt = false
         if (pending?.active) {
           pending.retries = (pending.retries || 0) + 1
-          if (pending.retries > BRANCH_RESYNC_MAX_RETRIES) {
-            this._dropStaleBranchOp(tab, pending)
-          }
+          finalAttempt = pending.retries > BRANCH_RESYNC_MAX_RETRIES
         }
         try {
-          await this._resyncHistory(tab)
+          await this._resyncHistory(tab, { finalAttempt })
         } catch (e) {
           // A failed fetch must not end the retry chain mid-branch-op.
-          if (this._branchResyncPendingByTab[tab]?.active) {
+          if (this._branchResyncPendingByTab[tab]?.active && !finalAttempt) {
             this._scheduleBranchResync(tab)
           }
+        }
+        // The cap grants one final canonical-history fetch. Only declare
+        // failure if that fetch still left the same branch operation pending.
+        if (finalAttempt && this._branchResyncPendingByTab[tab] === pending) {
+          this._dropStaleBranchOp(tab, pending)
         }
       }, BRANCH_RESYNC_DELAY_MS)
     },
@@ -3958,7 +3962,7 @@ const _chatStoreOptions = {
           // Don't replace events / rebuild — keep optimistic state
           // visible. Schedule a retry so the navigator eventually
           // catches up once the new branch is fully written.
-          this._scheduleBranchResync(tab)
+          if (!options.finalAttempt) this._scheduleBranchResync(tab)
           // Return true so callers (editMessage / regenerate) don't
           // treat this as a hard failure that re-opens the edit panel.
           // The retry timer will reconcile when the backend catches up.

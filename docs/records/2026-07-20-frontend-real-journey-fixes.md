@@ -132,6 +132,15 @@ Playwright 使用当前分支构建和 standalone 服务完成真实页面验证
 
 验证：后端 `37 passed`，前端 `19 passed`；Ruff/ESLint 无错误。
 
+## Review fix 4：resync 上限最后对账
+
+- 重试达到上限时不再先清锁报错，而是执行一次 final canonical-history fetch。
+- final fetch 已看到目标分支时按成功路径清理；仍缺失或抓取失败时才显示 stale
+  错误并释放锁。
+- final fetch 的 incomplete 路径不再安排多余 timer。
+
+验证：相关 chat 状态机 `29 passed`；ESLint 无错误。
+
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
 
 ## Milestone 4：全量门禁结构修复
