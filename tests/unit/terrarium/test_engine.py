@@ -526,9 +526,9 @@ class TestApplyRecipe:
             captured["start"] = start
             return None
 
-        from kohakuterrarium.terrarium import engine as engine_mod
+        from kohakuterrarium.terrarium import recipe_lifecycle
 
-        monkeypatch.setattr(engine_mod._recipe, "apply_recipe", fake_apply)
+        monkeypatch.setattr(recipe_lifecycle._recipe, "apply_recipe", fake_apply)
         t = Terrarium()
         try:
             await t.apply_recipe("/some/recipe.yaml", pwd="/cwd")

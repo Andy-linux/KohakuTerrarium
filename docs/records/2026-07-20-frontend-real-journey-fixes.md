@@ -59,3 +59,24 @@ All checks passed
 ```
 
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
+
+## Milestone 4：全量门禁结构修复
+
+- 首轮全量后端回归功能用例全部通过，但文件体积门禁发现
+  `terrarium/engine.py` 为 1045 行，超过 1000 行硬上限。
+- 将 recipe apply、精确回滚和 autosession 挂载抽到
+  `terrarium/recipe_lifecycle.py`，engine 降到 991 行。
+- 抽取后重新验证文件体积、recipe、engine 与 output wiring。
+
+验证：
+
+```text
+首轮全量后端
+13289 passed, 13 skipped, 2 file-size failures
+
+抽取后相关门禁
+1706 passed
+
+ruff check
+All checks passed
+```
