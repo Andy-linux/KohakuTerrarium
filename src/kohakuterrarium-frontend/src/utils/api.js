@@ -691,7 +691,8 @@ export const sessionAPI = {
   },
 
   async stopActive(id) {
-    await api.delete(`/sessions/active/${encodeTarget(id)}`)
+    const { data } = await api.delete(`/sessions/active/${encodeTarget(id)}`)
+    return data
   },
 
   // ── saved-session lookups ────────────────────────────────────────

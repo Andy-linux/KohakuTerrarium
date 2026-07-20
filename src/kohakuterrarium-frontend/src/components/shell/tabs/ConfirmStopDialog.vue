@@ -19,16 +19,19 @@
 
 <script setup>
 import { ref } from "vue"
+import { ElMessage } from "element-plus"
 
 import ModalShell from "@/components/common/ModalShell.vue"
 import { useInstancesStore } from "@/stores/instances"
 import { useTabsStore } from "@/stores/tabs"
+import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({ instance: { type: Object, required: true } })
 const emit = defineEmits(["close", "stopped"])
 
 const instances = useInstancesStore()
 const tabs = useTabsStore()
+const { t } = useI18n()
 const stopping = ref(false)
 
 async function onStop() {
@@ -37,9 +40,11 @@ async function onStop() {
     await instances.stop(props.instance.id)
     // Close any open surface tabs for this target
     await tabs.detach(props.instance.id)
+    ElMessage.success(t("home.stoppedMessage", { name: props.instance.config_name }))
     emit("stopped")
   } catch (err) {
-    console.error("Stop failed:", err)
+    const message = err?.response?.data?.detail || err?.message || "Unknown error"
+    ElMessage.error(t("home.stopFailedMessage", { message }))
   } finally {
     stopping.value = false
   }
