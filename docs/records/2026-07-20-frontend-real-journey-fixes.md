@@ -77,6 +77,43 @@ All checks passed
 vite build passed
 ```
 
+## Final verification：全量回归与真实浏览器
+
+```text
+后端 unit + integration
+13293 passed, 13 skipped
+
+相关 API 旅程
+9 passed
+
+前端全量
+82 files, 866 tests passed
+
+生产构建
+vite build passed
+```
+
+Playwright 使用当前分支构建和 standalone 服务完成真实页面验证：
+
+- Settings -> Models 可在内置 `codex/gpt-5.6-terra` 上看到并点击
+  `Set as default`。
+- 成功后显示 `Default model set to "gpt-5.6-terra"`，列表和详情同时刷新
+  default 状态，没有后续失败提示。
+- 随后通过同一路径恢复原默认 `codex/gpt-5.5`，成功提示与 default 状态均确认。
+- 浏览器和临时 8012 服务均已关闭；未遗留运行实例或 Playwright 工作树产物。
+- standalone 对 `/api/nodes` 的 404 是既有模式探测契约，
+  `cluster.test.js` 明确覆盖该行为。
+
+## Review fix 1：checkpoint 失败事务回滚
+
+- 将最终 graph checkpoint 纳入 recipe apply 的异常事务边界。
+- fresh graph 回滚时先解绑 Drive store，移除 session 映射，并关闭本次 engine
+  自建 store；调用方传入的 store 只解绑、不越权关闭。
+- 新增 checkpoint 写入失败回归，确认 graph、creature、session 注册均清空，
+  session 文件可立即重新打开。
+
+验证：`2 passed`，Ruff 通过。
+
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
 
 ## Milestone 4：全量门禁结构修复

@@ -10,7 +10,10 @@ from pathlib import Path
 import pytest
 
 
+from kohakuterrarium.errors import GraphManifestPersistenceError
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import recipe as recipe_mod
+from kohakuterrarium.terrarium import graph_checkpoint
 from kohakuterrarium.terrarium.config import (
     ChannelConfig,
     CreatureConfig,
@@ -197,6 +200,41 @@ class TestApplyRecipe:
             assert engine.get_creature("existing").graph_id == existing.graph_id
             with pytest.raises(KeyError):
                 engine.get_creature("worker")
+        finally:
+            await engine.shutdown()
+
+    async def test_checkpoint_failure_rolls_back_graph_and_closes_store(
+        self, monkeypatch, tmp_path
+    ):
+        engine = Terrarium()
+        session_path = tmp_path / "checkpoint-failure.kohakutr"
+
+        def fail_checkpoint(*args, **kwargs):
+            raise RuntimeError("checkpoint write failed")
+
+        monkeypatch.setattr(
+            graph_checkpoint._manifest,
+            "checkpoint_graph",
+            fail_checkpoint,
+        )
+        try:
+            with pytest.raises(
+                GraphManifestPersistenceError,
+                match="checkpoint write failed",
+            ):
+                await engine.apply_recipe(
+                    _recipe(creatures=[_creature_cfg("worker")]),
+                    creature_builder=_fake_builder,
+                    session=session_path,
+                )
+
+            assert engine.list_graphs() == []
+            assert engine.list_creatures() == []
+            assert engine._session_stores == {}
+            assert engine._owned_sessions == set()
+
+            reopened = SessionStore(str(session_path))
+            reopened.close(update_status=False)
         finally:
             await engine.shutdown()
 

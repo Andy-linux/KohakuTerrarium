@@ -52,6 +52,8 @@ async def apply(
                     recipe=recipe,
                     session=session,
                 )
+        if topology is not None:
+            await _checkpoint.checkpoint(engine, topology.graph_id)
     except BaseException:
         if created_ids is not None:
             created_ids.extend(recipe_created_ids)
@@ -60,8 +62,6 @@ async def apply(
 
     if created_ids is not None:
         created_ids.extend(recipe_created_ids)
-    if topology is not None:
-        await _checkpoint.checkpoint(engine, topology.graph_id)
     return topology
 
 
@@ -71,6 +71,29 @@ async def rollback(
     graph_ids: list[str],
 ) -> None:
     """Best-effort rollback using exact IDs recorded during recipe creation."""
+    for graph_id in graph_ids:
+        store = engine._session_stores.pop(graph_id, None)
+        owned = graph_id in engine._owned_sessions
+        engine._owned_sessions.discard(graph_id)
+        if engine._drive_runtime is not None:
+            try:
+                await engine._drive_runtime.detach_graph(graph_id)
+            except Exception:
+                _logger.warning(
+                    "recipe rollback: detach graph store failed",
+                    graph_id=graph_id,
+                    exc_info=True,
+                )
+        if owned and store is not None:
+            try:
+                store.close(update_status=False)
+            except Exception:
+                _logger.warning(
+                    "recipe rollback: close session store failed",
+                    graph_id=graph_id,
+                    exc_info=True,
+                )
+
     for creature_id in reversed(creature_ids):
         if creature_id not in engine._creatures:
             continue
