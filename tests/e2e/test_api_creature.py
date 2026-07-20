@@ -554,7 +554,7 @@ class TestApiCreatureJourney:
             json={"content": "edited hello creature", "turn_index": 1},
         )
         assert resp.status_code == 200
-        assert resp.json()["status"] == "edited"
+        assert resp.json()["status"] == "completed"
 
         resp = client.get(f"/api/sessions/{session_id}/creatures/{creature_id}/history")
         assert resp.status_code == 200

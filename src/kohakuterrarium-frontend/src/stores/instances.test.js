@@ -63,6 +63,23 @@ describe("instances.fetchAll — SessionListing payload shape", () => {
     await store.fetchAll()
     expect(store.list[0].home_node).toBe("worker-1")
   })
+
+  it("does not label a stopped listing as running", async () => {
+    const store = useInstancesStore()
+    sessionAPI.listActive.mockResolvedValue([
+      {
+        session_id: "graph_stopped",
+        name: "finished",
+        running: false,
+        creatures: 1,
+        node_id: "_host",
+      },
+    ])
+
+    await store.fetchAll()
+
+    expect(store.list[0].status).toBe("idle")
+  })
 })
 
 describe("instances store", () => {

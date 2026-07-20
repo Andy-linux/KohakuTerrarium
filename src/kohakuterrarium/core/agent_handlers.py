@@ -533,6 +533,12 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                     )
                 budget_exhausted = True
                 self._running = False
+                self._notify_termination(
+                    self._termination_checker.reason
+                    if self._termination_checker is not None
+                    else f"Iteration budget exhausted ({exc})",
+                    kind="budget",
+                )
                 return True
 
         if self._termination_checker is None:
@@ -546,8 +552,25 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 turns=self._termination_checker.turn_count,
             )
             self._running = False
+            self._notify_termination(
+                self._termination_checker.reason,
+                kind="condition",
+            )
             return True
         return False
+
+    def _notify_termination(self, reason: str, *, kind: str) -> None:
+        """Emit one structured terminal activity for user-facing surfaces."""
+        reason = reason or "Termination condition reached"
+        notice_key = (kind, reason)
+        if getattr(self, "_termination_notice_key", None) == notice_key:
+            return
+        self._termination_notice_key = notice_key
+        self.output_router.notify_activity(
+            "terminated",
+            f"[system] {reason}",
+            metadata={"kind": kind, "reason": reason},
+        )
 
     async def _collect_and_push_feedback(
         self,

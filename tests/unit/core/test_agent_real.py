@@ -2544,6 +2544,14 @@ class TestCheckTerminationBudget:
             termination={"max_turns": 10},
             max_iterations=1,
         )
+        activities = []
+        original_notify = agent.output_router.notify_activity
+
+        def capture(activity_type, detail, metadata=None):
+            activities.append((activity_type, detail, dict(metadata or {})))
+            return original_notify(activity_type, detail, metadata)
+
+        agent.output_router.notify_activity = capture
         await agent.start()
         try:
             # Drain the budget so the next consume raises BudgetExhausted.
@@ -2553,6 +2561,9 @@ class TestCheckTerminationBudget:
             assert agent._running is False
             # Checker was force-terminated with budget reason.
             assert "Iteration budget" in agent._termination_checker.reason
+            assert activities[-1][0] == "terminated"
+            assert activities[-1][2]["kind"] == "budget"
+            assert "Iteration budget" in activities[-1][2]["reason"]
         finally:
             agent._running = True  # reset for cleanup
             await agent.stop()
@@ -2571,11 +2582,22 @@ class TestCheckTerminationBudget:
             script=["x"],
             termination={"keywords": ["STOP"]},
         )
+        activities = []
+        original_notify = agent.output_router.notify_activity
+
+        def capture(activity_type, detail, metadata=None):
+            activities.append((activity_type, detail, dict(metadata or {})))
+            return original_notify(activity_type, detail, metadata)
+
+        agent.output_router.notify_activity = capture
         await agent.start()
         try:
             # Output contains the stop keyword.
             terminated = agent._check_termination(["..STOP.."])
             assert terminated is True
+            assert activities[-1][0] == "terminated"
+            assert activities[-1][2]["kind"] == "condition"
+            assert "STOP" in activities[-1][2]["reason"]
         finally:
             await agent.stop()
 

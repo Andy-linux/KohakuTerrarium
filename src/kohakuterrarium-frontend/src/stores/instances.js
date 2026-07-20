@@ -189,7 +189,7 @@ function _mapSession(data) {
     type: isMulti ? "terrarium" : "creature",
     config_name: data.name || primary.name || "session",
     pwd: data.pwd || "",
-    status: "running",
+    status: data.running === false ? "idle" : "running",
     has_root: !!data.has_root,
     config_path: data.config_path || "",
     created_at: data.created_at || "",

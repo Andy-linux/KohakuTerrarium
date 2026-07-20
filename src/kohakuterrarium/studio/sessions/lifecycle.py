@@ -346,11 +346,15 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     seen: set[str] = set()
     for graph in engine.list_graphs() if engine is not None else []:
         meta = meta_registry.get(graph.graph_id, {})
+        running = any(
+            engine.get_creature(creature_id).is_running
+            for creature_id in graph.creature_ids
+        )
         out.append(
             SessionListing(
                 session_id=graph.graph_id,
                 name=meta.get("name", graph.graph_id),
-                running=True,
+                running=running,
                 creatures=len(graph.creature_ids),
                 node_id=meta.get("on_node", "_host"),
             )

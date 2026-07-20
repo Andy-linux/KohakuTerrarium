@@ -270,6 +270,20 @@ class TestListGetSession:
             out = lifecycle.list_sessions(svc)
             assert len(out) == 1
             assert out[0].node_id == "_host"
+            assert out[0].running is True
+        finally:
+            await t.shutdown()
+
+    async def test_list_sessions_local_reports_stopped_graph(self):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        svc = LocalTerrariumService(t)
+        try:
+            await t.stop("alice")
+
+            out = lifecycle.list_sessions(svc)
+
+            assert len(out) == 1
+            assert out[0].running is False
         finally:
             await t.shutdown()
 
