@@ -38,3 +38,16 @@
   - `kt-tui` -> `G:\KohakuTerrarium\bin\kt-tui.cmd`
 - 三个 wrapper 均显式设置
   `KT_CONFIG_DIR=G:\KohakuTerrarium\config`，不读写 WSL 文件系统。
+
+## Milestone 4：daemon runtime 路径修复
+
+- 首次原生启动发现 server 进程虽来自 G 盘 Windows venv，但
+  `serve` 的 PID/state/log 仍硬编码到
+  `C:\Users\Lin\.kohakuterrarium\run`。
+- 将 `cli/serve.py` 的 `RUN_DIR` 改为 `config_dir() / "run"`，使 daemon
+  lifecycle 与 `KT_CONFIG_DIR` 使用同一配置根。
+- 新增回归测试，覆盖 PID、state、log 四个路径。
+- 验证：CLI 单测 `171 passed, 3 skipped`；Ruff 与 dependency graph
+  import hygiene 通过。
+- 旧 `C:\Users\Lin\.kohakuterrarium` 内容未删除，避免误删历史状态；新 daemon
+  不再向其中写入 runtime 文件。
