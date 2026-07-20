@@ -263,10 +263,8 @@ describe("chat store — Phase B UI event dispatch", () => {
       source: "main",
       activity_type: "terminated",
       event_id: 50,
-      metadata: {
-        kind: "max_turns",
-        reason: "Maximum turn limit reached.",
-      },
+      kind: "budget",
+      reason: "Maximum turn limit reached.",
     })
 
     expect(chat.processingByTab.main).toBe(false)
@@ -279,7 +277,7 @@ describe("chat store — Phase B UI event dispatch", () => {
       title: "Generation terminated",
     })
     expect(notifs.history[0].body).toContain("Maximum turn limit reached.")
-    expect(notifs.history[0].body).toContain("max_turns")
+    expect(notifs.history[0].body).toContain("budget")
   })
 
   it("does not repeat a terminated notice for processing_end or interrupt in the same turn", () => {

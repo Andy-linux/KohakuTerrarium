@@ -243,6 +243,23 @@ class TestStreamOutputEmit:
         msg = q.get_nowait()
         assert msg["args"] == ["x"]
 
+    async def test_terminated_event_preserves_reason_and_kind(self, _stream):
+        so, q, _log = _stream
+        await so.emit(
+            _evt(
+                "terminated",
+                content="[system] Maximum turn limit reached.",
+                payload={
+                    "kind": "budget",
+                    "reason": "Maximum turn limit reached.",
+                },
+            )
+        )
+        msg = q.get_nowait()
+        assert msg["activity_type"] == "terminated"
+        assert msg["kind"] == "budget"
+        assert msg["reason"] == "Maximum turn limit reached."
+
 
 # ── Branch tagging via the optional ``agent`` arg ────────────
 

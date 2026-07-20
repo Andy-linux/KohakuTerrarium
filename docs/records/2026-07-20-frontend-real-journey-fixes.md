@@ -123,6 +123,15 @@ Playwright 使用当前分支构建和 standalone 服务完成真实页面验证
 
 验证：`51 passed`，Ruff 通过。
 
+## Review fix 3：终止事件真实 wire contract
+
+- 将 `kind`、`reason` 加入 StreamOutput 的显式 metadata 白名单。
+- 后端测试从真实 `OutputEvent -> StreamOutput` 路径确认两个字段进入 WS activity
+  顶层。
+- 前端测试改用真实 wire shape，不再依赖实际不会传输的嵌套 metadata。
+
+验证：后端 `37 passed`，前端 `19 passed`；Ruff/ESLint 无错误。
+
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
 
 ## Milestone 4：全量门禁结构修复

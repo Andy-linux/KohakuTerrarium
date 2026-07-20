@@ -297,6 +297,9 @@ _STREAM_METADATA_KEYS = (
     "subagent",
     "tool",
     "interrupted",
+    # Structured terminal activities distinguish budget vs condition exits.
+    "kind",
+    "reason",
     # Output-wiring frames need endpoint and source-event context for visualization.
     "from",
     "to",
