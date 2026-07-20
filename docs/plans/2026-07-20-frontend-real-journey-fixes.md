@@ -4,6 +4,9 @@
 
 **Goal:** 修复审计确认的四类高频真实使用缺陷：重复 Terrarium 的 root/角色隔离、默认模型设置、恢复后编辑重跑解锁，以及多角色终止状态反馈。
 
+**Status:** 2026-07-20 已完成实现、两轮代码审查、后端全量、前端全量、生产构建、
+相关 API e2e 与真实浏览器默认模型验证。
+
 **Architecture:** 保持现有 API 形状兼容，优先修复状态与身份的作用域：recipe 实例内的逻辑角色名映射到 graph-scoped creature ID，创建过程增加精确回滚；前端使用 provider-qualified model selector；分支操作以 HTTP 结果、history 对账和 WS 终态三者共同收敛；终止结果通过既有 activity/notification 体系变成明确、可测试的用户状态。
 
 **Tech Stack:** Python 3.12、FastAPI、asyncio、Vue 3、Pinia、Element Plus、Vitest、pytest、Playwright CLI。

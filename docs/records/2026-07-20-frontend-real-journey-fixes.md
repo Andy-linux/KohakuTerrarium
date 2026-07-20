@@ -81,13 +81,13 @@ vite build passed
 
 ```text
 后端 unit + integration
-13293 passed, 13 skipped
+13304 passed, 13 skipped
 
 相关 API 旅程
-9 passed
+7 passed
 
 前端全量
-82 files, 866 tests passed
+82 files, 869 tests passed
 
 生产构建
 vite build passed
@@ -103,6 +103,11 @@ Playwright 使用当前分支构建和 standalone 服务完成真实页面验证
 - 浏览器和临时 8012 服务均已关闭；未遗留运行实例或 Playwright 工作树产物。
 - standalone 对 `/api/nodes` 的 404 是既有模式探测契约，
   `cluster.test.js` 明确覆盖该行为。
+- 最终复审未发现 Critical、Important 或 Minor 遗留。
+- 最终工作树 clean；8012、8100 无监听。5173 的监听属于
+  `G:\视频编辑测试\omni-video-debug-workbench`，不是本次 Kohaku 进程，未干预。
+- 专用分支为 `codex/clean-deploy-refresh-20260719`。每个实质里程碑均已本地提交并
+  尝试推送；远端持续以 `Andy-linux` 身份返回 GitHub 403。
 
 ## Review fix 1：checkpoint 失败事务回滚
 
