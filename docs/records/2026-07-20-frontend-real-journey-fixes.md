@@ -172,6 +172,14 @@ Ruff、`git diff --check` 通过。
 
 验证：跨节点相关 `38 passed`，chat 状态机 `140 passed`；Ruff、ESLint 无错误。
 
+## Final gate follow-up：依赖图门禁
+
+- 首轮完整后端回归的 13300 条功能测试均通过，但依赖图门禁拒绝
+  `api.app` 中新增的函数内 `cluster_groups` 导入。
+- 将该依赖移到模块顶层，保持运行时依赖图静态可审计。
+
+验证：依赖图与 app factory `22 passed`；Ruff 通过。
+
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
 
 ## Milestone 4：全量门禁结构修复

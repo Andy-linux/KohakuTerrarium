@@ -48,6 +48,7 @@ from kohakuterrarium.studio.identity import drive_settings as _drive_settings
 from kohakuterrarium.studio.sessions.lifecycle import get_session_meta
 from kohakuterrarium.terrarium import MultiNodeTerrariumService, Terrarium
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
+from kohakuterrarium.terrarium.multi_node_cluster import cluster_groups
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -406,8 +407,6 @@ def _make_output_wire_target_resolver(service: MultiNodeTerrariumService):
             # distinct graph on each worker. Restrict lookup to the connected
             # component containing the emitter so a second, same-recipe
             # cluster cannot capture this event by name.
-            from kohakuterrarium.terrarium.multi_node_cluster import cluster_groups
-
             for graph_ids in cluster_groups(service).values():
                 if source_graph_id not in graph_ids:
                     continue
