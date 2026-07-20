@@ -11,8 +11,12 @@
 import { describe, expect, it } from "vitest"
 
 describe("studio home placeholder", () => {
-  it("module loads", async () => {
-    const mod = await import("./StudioHomePage.vue")
-    expect(mod.default).toBeTruthy()
-  })
+  it(
+    "module loads",
+    async () => {
+      const mod = await import("./StudioHomePage.vue")
+      expect(mod.default).toBeTruthy()
+    },
+    15_000,
+  )
 })

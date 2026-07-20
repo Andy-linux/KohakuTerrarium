@@ -58,6 +58,25 @@ ruff check
 All checks passed
 ```
 
+## Milestone 5：测试门禁稳定化
+
+- recipe lifecycle 抽取后将两处旧测试 monkeypatch 路径更新到新模块。
+- 两条整页/整面板动态导入冒烟测试稳定触碰 Vitest 默认 5 秒上限；
+  仅为这两条重型导入用例设置 15 秒上限，未放宽全局测试超时。
+
+验证：
+
+```text
+相关 API 旅程
+9 passed
+
+前端全量
+82 files, 866 tests passed
+
+前端生产构建
+vite build passed
+```
+
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
 
 ## Milestone 4：全量门禁结构修复

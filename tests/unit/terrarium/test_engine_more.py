@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from kohakuterrarium.terrarium import engine as engine_mod
+from kohakuterrarium.terrarium import recipe_lifecycle
 from kohakuterrarium.terrarium.creature_host import Creature
 from kohakuterrarium.terrarium.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -280,7 +281,11 @@ class TestApplyRecipeOverride:
             captured.update(kwargs)
             return None
 
-        monkeypatch.setattr(engine_mod._recipe, "apply_recipe", fake_apply)
+        monkeypatch.setattr(
+            recipe_lifecycle._recipe,
+            "apply_recipe",
+            fake_apply,
+        )
         t = Terrarium()
         try:
             await t.apply_recipe("r.yaml", llm="claude")

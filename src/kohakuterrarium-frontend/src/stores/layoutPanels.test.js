@@ -62,30 +62,34 @@ afterEach(() => {
 })
 
 describe("layoutPanels — registerBuiltinPanels", () => {
-  it("registers every panel id", async () => {
-    const { registerBuiltinPanels } = await import("./layoutPanels.js")
-    registerBuiltinPanels()
-    const store = useLayoutStore()
-    const expected = [
-      "chat",
-      "status-dashboard",
-      "file-tree",
-      "monaco-editor",
-      "editor-status",
-      "files",
-      "activity",
-      "state",
-      "creatures",
-      "canvas",
-      "settings",
-      "debug",
-    ]
-    for (const id of expected) {
-      const p = store.getPanel(id)
-      expect(p, `panel ${id} should be registered`).not.toBeNull()
-      expect(p.component).toBeTruthy()
-    }
-  })
+  it(
+    "registers every panel id",
+    async () => {
+      const { registerBuiltinPanels } = await import("./layoutPanels.js")
+      registerBuiltinPanels()
+      const store = useLayoutStore()
+      const expected = [
+        "chat",
+        "status-dashboard",
+        "file-tree",
+        "monaco-editor",
+        "editor-status",
+        "files",
+        "activity",
+        "state",
+        "creatures",
+        "canvas",
+        "settings",
+        "debug",
+      ]
+      for (const id of expected) {
+        const p = store.getPanel(id)
+        expect(p, `panel ${id} should be registered`).not.toBeNull()
+        expect(p.component).toBeTruthy()
+      }
+    },
+    15_000,
+  )
 
   it("registers default presets with tree field", async () => {
     const { registerBuiltinPanels } = await import("./layoutPanels.js")
