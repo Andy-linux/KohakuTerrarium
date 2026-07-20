@@ -567,7 +567,7 @@ describe("chat store — edit/regen live branch resync", () => {
       chat._onMessage({ type: "processing_end", source: "main" })
       await vi.advanceTimersByTimeAsync(400)
 
-      expect(resync).toHaveBeenCalledWith("main")
+      expect(resync).toHaveBeenCalledWith("main", { finalAttempt: false })
     } finally {
       vi.useRealTimers()
     }

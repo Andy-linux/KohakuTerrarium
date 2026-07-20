@@ -155,6 +155,23 @@ Playwright 使用当前分支构建和 standalone 服务完成真实页面验证
 验证：相关 API、Laboratory、multi-node 与 output-wiring 单测 `91 passed`；
 Ruff、`git diff --check` 通过。
 
+## Review fix 6：graph scope 不允许兼容降级
+
+- graph-scoped 跨节点事件遇到旧版单参数 resolver 时 fail closed，不再退回裸
+  `target_name`。
+- 只有原本就没有 `source_graph_id` 的旧调用保留单参数 resolver 兼容路径。
+- 新增 resolver 层与 Terrarium emitter 层回归，确认混合版本不会把事件发给错误节点。
+
+## Review fix 7：HTTP 传输不确定时以 canonical history 解锁
+
+- edit/regenerate 遇到 timeout、502/504 等“可能已到达后端”的错误时，将操作标记为
+  `transportUncertain`，保留乐观分支并继续 history 对账。
+- canonical history 确认预期分支已落盘后，`transportUncertain` 与
+  `httpCompleted` 使用同一成功收敛路径，释放 branch lock 与 processing 状态。
+- 新增“HTTP timeout + 后端完成 + WS terminal 丢失”的完整 store 回归。
+
+验证：跨节点相关 `38 passed`，chat 状态机 `140 passed`；Ruff、ESLint 无错误。
+
 本地提交：`39053536`、`91e0d03a`；自然终止与会话状态补丁随下一提交固化。
 
 ## Milestone 4：全量门禁结构修复

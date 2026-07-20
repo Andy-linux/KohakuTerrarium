@@ -3553,6 +3553,12 @@ const _chatStoreOptions = {
           // error or a never-dispatched request rolls back.
           if (optimisticApplied && tab && this._requestMayStillBeRunning(e)) {
             console.warn("Regenerate transport error; keeping optimistic branch:", e)
+            if (this.branchOperationByTab[tab]) {
+              this.branchOperationByTab[tab] = {
+                ...this.branchOperationByTab[tab],
+                transportUncertain: true,
+              }
+            }
             this._scheduleBranchResync(tab)
             return
           }
@@ -3756,6 +3762,12 @@ const _chatStoreOptions = {
           // reconciles once the new branch lands.
           if (tab && (optimisticApplied || validTarget) && this._requestMayStillBeRunning(e)) {
             console.warn("Edit transport error; keeping optimistic branch:", e)
+            if (this.branchOperationByTab[tab]) {
+              this.branchOperationByTab[tab] = {
+                ...this.branchOperationByTab[tab],
+                transportUncertain: true,
+              }
+            }
             this._scheduleBranchResync(tab)
             return this._branchOperationResult(true, tab, this.branchOperationByTab[tab])
           }
@@ -3984,7 +3996,7 @@ const _chatStoreOptions = {
         // it off); the false edge stays WS-owned (idle frame).
         if (data.is_processing === true) this.processingByTab[tab] = true
         const branchOperation = this.branchOperationByTab[tab]
-        if (branchOperation?.httpCompleted) {
+        if (branchOperation?.httpCompleted || branchOperation?.transportUncertain) {
           this.branchOperationByTab[tab] = null
           if (data.is_processing !== true && Object.keys(pendingJobs || {}).length === 0) {
             this._finishStream(tab)

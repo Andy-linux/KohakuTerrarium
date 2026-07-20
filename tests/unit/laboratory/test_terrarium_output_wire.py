@@ -257,6 +257,59 @@ class TestDispatch:
             adapter.detach()
             await t.shutdown()
 
+    async def test_scoped_lookup_does_not_fallback_to_legacy_bare_name(self):
+        t = await TestTerrariumBuilder().build()
+        notifier = _FakeNotifier()
+        try:
+            adapter = TerrariumOutputWireAdapter(t, notifier)
+            adapter.set_target_resolver(lambda name: ("wrong-worker", "wrong-bob"))
+
+            assert (
+                adapter.peer_for_target("bob", source_graph_id="graph-a") is None
+            )
+            assert adapter.peer_for_target("bob") == "wrong-worker"
+        finally:
+            adapter.detach()
+            await t.shutdown()
+
+    async def test_relayed_inject_prefers_pinned_creature_id_over_duplicate_name(self):
+        t = (
+            await TestTerrariumBuilder()
+            .with_creature("bob-a")
+            .with_creature("bob-b")
+            .build()
+        )
+        notifier = _FakeNotifier()
+        try:
+            adapter = TerrariumOutputWireAdapter(t, notifier)
+            chosen = t.get_creature("bob-a")
+            other = t.get_creature("bob-b")
+            chosen.name = other.name = "bob"
+            chosen.agent._running = other.agent._running = True
+            chosen.agent._process_event = AsyncMock()
+            other.agent._process_event = AsyncMock()
+
+            resp = await adapter._dispatch(
+                _app_msg(
+                    "inject",
+                    {
+                        "target_name": "bob",
+                        "target_creature_id": "bob-a",
+                        "source": "alice",
+                        "content": "for graph a",
+                        "relayed": True,
+                    },
+                )
+            )
+            await asyncio.sleep(0.05)
+
+            assert resp["delivered"] is True
+            chosen.agent._process_event.assert_called_once()
+            other.agent._process_event.assert_not_called()
+        finally:
+            adapter.detach()
+            await t.shutdown()
+
     async def test_inject_with_router_activity_notification(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         notifier = _FakeNotifier()

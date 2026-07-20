@@ -61,7 +61,17 @@ class TerrariumOutputWireAdapter:
                 source_graph_id=source_graph_id,
             )
         except TypeError:
-            # Third-party/older host resolvers accepted only the target name.
+            # A graph-scoped event must never degrade to a bare-name lookup:
+            # mixed-version clusters may contain another recipe instance with
+            # the same role names. Legacy unscoped callers retain the old
+            # one-argument resolver contract.
+            if source_graph_id is not None:
+                logger.warning(
+                    "output_wire resolver lacks graph-scoped lookup",
+                    target=target_name,
+                    source_graph_id=source_graph_id,
+                )
+                return None
             return self._target_resolver(target_name)
 
     def peer_for_target(

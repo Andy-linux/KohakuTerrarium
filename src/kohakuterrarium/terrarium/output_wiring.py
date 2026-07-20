@@ -118,7 +118,11 @@ class TerrariumOutputWiringResolver:
                     source_graph_id=source_graph_id,
                 )
             except TypeError:
-                peer = forwarder.peer_for_target(target)
+                peer = (
+                    None
+                    if source_graph_id is not None
+                    else forwarder.peer_for_target(target)
+                )
         except Exception:
             return False
         if peer is None:
@@ -252,7 +256,11 @@ class TerrariumOutputWiringResolver:
                             source_graph_id=source_graph_id,
                         )
                     except TypeError:
-                        peer = forwarder.peer_for_target(entry.to)
+                        peer = (
+                            None
+                            if source_graph_id is not None
+                            else forwarder.peer_for_target(entry.to)
+                        )
                     if peer is not None:
                         delivered_content = content if entry.with_content else ""
                         prompt_text = render_prompt(

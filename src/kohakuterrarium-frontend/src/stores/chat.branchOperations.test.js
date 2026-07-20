@@ -247,6 +247,34 @@ describe("chat branch operation state", () => {
     expect(chat._streamingBranchByTab.main).toBeUndefined()
   })
 
+  it("unlocks when transport times out but canonical history confirms the edit", async () => {
+    const chat = prepareBranchStore()
+    apiMocks.editMessage.mockRejectedValue(
+      Object.assign(new Error("timeout of 30000ms exceeded"), {
+        code: "ECONNABORTED",
+      }),
+    )
+    apiMocks.getHistory.mockResolvedValue(completedBranchHistory({ content: "edited" }))
+
+    const result = await chat.editMessage(0, "edited", {
+      turnIndex: 1,
+      latestBranch: 1,
+      userPosition: 0,
+    })
+
+    expect(result.ok).toBe(true)
+    expect(chat.branchOperationByTab.main).toMatchObject({
+      transportUncertain: true,
+    })
+
+    await chat._resyncHistory("main")
+
+    expect(chat.branchOperationByTab.main).toBeNull()
+    expect(chat.processingByTab.main).toBe(false)
+    expect(chat._branchResyncPendingByTab.main).toBeUndefined()
+    chat._clearBranchResyncTimers()
+  })
+
   it("keeps processing active when canonical branch history still has a pending job", async () => {
     const chat = prepareBranchStore()
     apiMocks.regenerate.mockResolvedValue({

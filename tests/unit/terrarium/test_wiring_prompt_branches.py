@@ -131,6 +131,34 @@ class TestEmitCrossNodeForward:
         assert ("bob", "graph-a") in forwarder.lookups
         assert forwarder.forwarded[0][1]["source_graph_id"] == "graph-a"
 
+    async def test_scoped_emit_fails_closed_with_legacy_forwarder(self):
+        class _LegacyForwarder:
+            def __init__(self):
+                self.forwarded = []
+
+            def peer_for_target(self, name):
+                return "wrong-node"
+
+            async def forward_event(self, peer, payload):
+                self.forwarded.append((peer, payload))
+
+        alice = _FakeCreature("alice", graph_id="graph-a", creature_id="alice-a")
+        forwarder = _LegacyForwarder()
+        engine = SimpleNamespace(_output_wire_adapter=forwarder)
+        r = TerrariumOutputWiringResolver({"alice-a": alice}, engine=engine)
+
+        await r.emit(
+            source="alice-a",
+            content="must not leak",
+            source_event_type="text",
+            turn_index=5,
+            entries=[OutputWiringEntry(to="bob")],
+        )
+        await asyncio.sleep(0.02)
+
+        assert forwarder.forwarded == []
+        assert "bob" in r._warned_missing
+
     async def test_unknown_target_no_peer_is_skipped(self):
         """When the forwarder has no peer for the name, the emission is
         dropped — the target is recorded so it isn't re-warned."""
