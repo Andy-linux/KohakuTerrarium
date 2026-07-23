@@ -8,10 +8,12 @@ pin the client-construction + mode-selection without any network/OAuth.
 """
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.llm import codex_provider as cp
+from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.codex_provider import CODEX_BASE_URL, CodexOAuthProvider
 
 pytestmark = pytest.mark.skipif(not cp.HAS_OPENAI, reason="openai SDK not installed")
@@ -81,22 +83,23 @@ class TestOAuthMode:
 
 
 class _FakeResponses:
-    def __init__(self):
+    def __init__(self, events=None):
         self.kwargs = None
+        self.events = list(events or [])
 
     async def create(self, **kwargs):
         self.kwargs = kwargs
 
-        async def _empty():
-            if False:  # pragma: no cover - make this an async generator
-                yield
+        async def _stream():
+            for event in self.events:
+                yield event
 
-        return _empty()
+        return _stream()
 
 
 class _FakeClient:
-    def __init__(self):
-        self.responses = _FakeResponses()
+    def __init__(self, events=None):
+        self.responses = _FakeResponses(events)
 
 
 class TestSessionIdHeaderGating:
@@ -122,3 +125,77 @@ class TestSessionIdHeaderGating:
         kw = p._client.responses.kwargs
         assert "extra_headers" in kw
         assert "session_id" in kw["extra_headers"]
+
+
+def _schema(name: str) -> ToolSchema:
+    return ToolSchema(
+        name=name,
+        description=f"Run {name}",
+        parameters={"type": "object", "properties": {}},
+    )
+
+
+class TestReservedFunctionNameCompatibility:
+    async def test_python_is_aliased_on_wire_and_restored_for_dispatch(self):
+        event = SimpleNamespace(
+            type="response.output_item.done",
+            item=SimpleNamespace(
+                type="function_call",
+                call_id="call-python",
+                name="python_exec",
+                arguments='{"code":"print(2 + 2)"}',
+            ),
+        )
+        p = CodexOAuthProvider(model="gpt-5.5", api_key="sk-test")
+        p._client = _FakeClient([event])
+        messages = [
+            {"role": "user", "content": "calculate"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "old-call",
+                        "type": "function",
+                        "function": {"name": "python", "arguments": "{}"},
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "old-call",
+                "name": "python",
+                "content": "ok",
+            },
+        ]
+
+        async for _ in p._raw_stream_chat(
+            messages, tools=[_schema("python"), _schema("bash")]
+        ):
+            pass
+
+        request = p._client.responses.kwargs
+        assert [tool["name"] for tool in request["tools"]] == [
+            "python_exec",
+            "bash",
+        ]
+        historical_call = next(
+            item for item in request["input"] if item.get("type") == "function_call"
+        )
+        assert historical_call["name"] == "python_exec"
+        assert p.last_tool_calls[0].name == "python"
+
+    async def test_python_alias_avoids_existing_tool_name_collision(self):
+        p = CodexOAuthProvider(model="gpt-5.5", api_key="sk-test")
+        p._client = _FakeClient()
+
+        async for _ in p._raw_stream_chat(
+            [{"role": "user", "content": "hi"}],
+            tools=[_schema("python"), _schema("python_exec")],
+        ):
+            pass
+
+        assert [tool["name"] for tool in p._client.responses.kwargs["tools"]] == [
+            "python_exec_2",
+            "python_exec",
+        ]

@@ -54,6 +54,46 @@ logger = get_logger(__name__)
 
 CODEX_BASE_URL = "https://chatgpt.com/backend-api/codex"
 
+# Some Codex models reserve function names for provider-owned tools. Keep
+# Kohaku's public registry names stable and translate only at the wire boundary.
+_RESERVED_FUNCTION_ALIASES = {"python": "python_exec"}
+
+
+def _build_function_name_maps(
+    tools: list[ToolSchema] | None,
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Return deterministic internal/wire maps without colliding with real tools."""
+    occupied = {tool.name for tool in tools or []}
+    internal_to_wire: dict[str, str] = {}
+    wire_to_internal: dict[str, str] = {}
+
+    for internal_name, preferred_wire_name in _RESERVED_FUNCTION_ALIASES.items():
+        wire_name = preferred_wire_name
+        suffix = 2
+        while wire_name in occupied or wire_name in wire_to_internal:
+            wire_name = f"{preferred_wire_name}_{suffix}"
+            suffix += 1
+        internal_to_wire[internal_name] = wire_name
+        wire_to_internal[wire_name] = internal_name
+
+    return internal_to_wire, wire_to_internal
+
+
+def _alias_historical_function_calls(
+    items: list[dict[str, Any]], name_map: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Alias stored internal call names in Responses API history items."""
+    aliased: list[dict[str, Any]] = []
+    for item in items:
+        internal_name = item.get("name") if item.get("type") == "function_call" else None
+        if internal_name not in name_map:
+            aliased.append(item)
+            continue
+        wire_item = dict(item)
+        wire_item["name"] = name_map[internal_name]
+        aliased.append(wire_item)
+    return aliased
+
 
 async def _capture_rate_limit_headers(response: Any) -> None:
     """Cache rate-limit headers without allowing telemetry failures to break requests."""
@@ -272,7 +312,10 @@ class CodexOAuthProvider(BaseLLMProvider):
             else:
                 input_messages.append(msg)
 
-        api_input = to_responses_input(input_messages)
+        internal_to_wire, wire_to_internal = _build_function_name_maps(tools)
+        api_input = _alias_historical_function_calls(
+            to_responses_input(input_messages), internal_to_wire
+        )
 
         # Function tools precede provider-native tools in the outbound list.
         api_tools: list[dict[str, Any]] | None = None
@@ -280,7 +323,7 @@ class CodexOAuthProvider(BaseLLMProvider):
             api_tools = [
                 {
                     "type": "function",
-                    "name": t.name,
+                    "name": internal_to_wire.get(t.name, t.name),
                     "description": t.description,
                     "parameters": t.parameters,
                 }
@@ -357,7 +400,10 @@ class CodexOAuthProvider(BaseLLMProvider):
                         collected_tool_calls.append(
                             NativeToolCall(
                                 id=getattr(item, "call_id", ""),
-                                name=getattr(item, "name", "") or "",
+                                name=wire_to_internal.get(
+                                    getattr(item, "name", "") or "",
+                                    getattr(item, "name", "") or "",
+                                ),
                                 arguments=getattr(item, "arguments", ""),
                             )
                         )
