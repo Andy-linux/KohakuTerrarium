@@ -51,6 +51,8 @@ class TestAliases:
         assert ALIASES["opus"][0] == "anthropic"
         assert ALIASES["fable"] == ("anthropic", "claude-fable-5")
         assert ALIASES["gpt5"] == ("codex", "gpt-5.5")
+        assert ALIASES["kimi"] == ("openrouter", "kimi-k2.6")
+        assert ALIASES["kimi-k3"] == ("kimi", "kimi-k3")
         assert ALIASES["kimi-code"] == ("kimi-code", "kimi-for-coding")
         assert ALIASES["glm-code"] == ("glm-coding", "glm-5.2")
 

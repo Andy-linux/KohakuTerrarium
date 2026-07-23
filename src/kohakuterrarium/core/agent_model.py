@@ -6,6 +6,7 @@ Provide model switching and canonical LLM identifiers for agents.
 from typing import Any
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.core.compact_policy import build_compact_config
 from kohakuterrarium.llm.profiles import profile_to_identifier, resolve_controller_llm
 from kohakuterrarium.utils.logging import get_logger
 
@@ -63,12 +64,11 @@ class AgentModelMixin:
         if subagent_manager is not None:
             subagent_manager.llm = new_llm
         if self.compact_manager:
-            compact_llm = self._build_compact_llm(self.compact_manager.config)
-            self.compact_manager._llm = compact_llm
-            context_source = compact_llm if compact_llm is not self.llm else new_llm
-            new_max = getattr(context_source, "_profile_max_context", 0)
-            if new_max:
-                self.compact_manager.config.max_tokens = new_max
+            compact_data = getattr(self.config, "compact", None) or {}
+            self.compact_manager.config = build_compact_config(compact_data, new_llm)
+            self.compact_manager._llm = self._build_compact_llm(
+                self.compact_manager.config
+            )
             self._wire_overflow_rescue()
 
         model_name = getattr(new_llm, "model", profile_name)
@@ -85,8 +85,16 @@ class AgentModelMixin:
         # show it verbatim.
         new_max = getattr(new_llm, "_profile_max_context", 0)
         compact_at = 0
-        if self.compact_manager and new_max:
-            compact_at = int(new_max * self.compact_manager.config.threshold)
+        if self.compact_manager:
+            compact_config = self.compact_manager.config
+            effective_trigger = getattr(
+                compact_config, "effective_trigger_tokens", None
+            )
+            compact_at = (
+                int(effective_trigger())
+                if callable(effective_trigger)
+                else int(compact_config.max_tokens * compact_config.threshold)
+            )
         self.output_router.notify_activity(
             "session_info",
             f"Model switched to {identifier}",

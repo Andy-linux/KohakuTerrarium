@@ -71,6 +71,7 @@ ALIASES: dict[str, tuple[str, str]] = {
     "qwen-flash": ("openrouter", "qwen3.6-flash"),
     "qwen-coder": ("openrouter", "qwen3-coder-plus"),
     "kimi": ("openrouter", "kimi-k2.6"),
+    "kimi-k3": ("kimi", "kimi-k3"),
     "kimi-coder": ("openrouter", "kimi-k2.7-code"),
     "kimi-code": ("kimi-code", "kimi-for-coding"),
     "minimax": ("openrouter", "minimax-m3"),

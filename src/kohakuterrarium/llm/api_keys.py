@@ -30,6 +30,7 @@ PROVIDER_KEY_MAP: dict[str, str] = {
     "anthropic": "ANTHROPIC_API_KEY",
     "gemini": "GEMINI_API_KEY",
     "mimo": "MIMO_API_KEY",
+    "kimi": "MOONSHOT_API_KEY",
     "kimi-code": "KIMI_CODE_API_KEY",
     "glm-coding": "GLM_CODING_API_KEY",
 }

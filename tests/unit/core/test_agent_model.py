@@ -103,15 +103,16 @@ class TestSwitchModel:
         # frontend model-selection modal, which routes here too) would
         # otherwise still run on the model the agent booted with.
         assert a.subagent_manager.llm is new_llm
-        # Compact manager rebuilt + max_tokens updated.
+        # Compact manager rebuilt with the inherited legacy GPT policy.
         assert a.compact_manager._llm is new_llm
-        assert a.compact_manager.config.max_tokens == 20000
-        # session_info activity emitted with compact_threshold = max * threshold.
+        assert a.compact_manager.config.max_tokens == 258000
+        assert a.compact_manager.config.effective_trigger_tokens() == 206400
+        # session_info reports the controller context and inherited compact boundary.
         kind, msg, meta = a.output_router.calls[0]
         assert kind == "session_info"
         assert meta["llm_name"] == "openai/gpt-5"
         assert meta["max_context"] == 20000
-        assert meta["compact_threshold"] == 16000  # 20000 * 0.8
+        assert meta["compact_threshold"] == 206400
 
     def test_switch_registers_emergency_drop_on_new_provider(self, monkeypatch):
         # A drop after the switch must sync the controller conversation
@@ -161,8 +162,9 @@ class TestSwitchModel:
         )
         a = _build_agent()
         a.switch_model("id")
-        # max_tokens picked from the distinct compact provider's profile.
-        assert a.compact_manager.config.max_tokens == 8000
+        # The controller model owns prompt pressure; a distinct summarizer
+        # model must not overwrite the conversation's operating boundary.
+        assert a.compact_manager.config.max_tokens == 4000
 
 
 # ── llm_identifier ───────────────────────────────────────────────

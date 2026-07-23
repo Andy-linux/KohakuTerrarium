@@ -140,6 +140,18 @@ class TestGetProfile:
         assert profile.api_key_env == "OPENAI_API_KEY"
         assert profile.backend_type == "openai"
 
+    def test_kimi_k3_direct_profile_resolves(self):
+        profile = get_profile("kimi/kimi-k3")
+        assert profile is not None
+        assert profile.provider == "kimi"
+        assert profile.backend_type == "openai"
+        assert profile.model == "kimi-k3"
+        assert profile.base_url == "https://api.moonshot.ai/v1"
+        assert profile.api_key_env == "MOONSHOT_API_KEY"
+        assert profile.max_context == 1_000_000
+        assert profile.max_output == 131_072
+        assert profile.reasoning_effort == "max"
+
     def test_kimi_code_direct_profile_resolves(self):
         profile = get_profile("kimi-code/kimi-for-coding")
         assert profile is not None

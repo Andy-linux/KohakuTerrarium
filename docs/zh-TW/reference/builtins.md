@@ -302,6 +302,7 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 | `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 驗證 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 專屬旋鈕走 `extra_body` (`thinking.*`、`output_config.*`)。 |
 | `gemini` | `openai` | Google 的 OpenAI-compat endpoint | API-key 驗證 (`GEMINI_API_KEY`)。 |
 | `mimo` | `openai` | 小米 MiMo | `kt login mimo`。 |
+| `kimi` | `openai` | Moonshot Kimi OpenAI-compatible endpoint | API-key 驗證 (`MOONSHOT_API_KEY`)。 |
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 驗證 (`KIMI_CODE_API_KEY`)。 |
 | `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 驗證 (`GLM_CODING_API_KEY`)，使用 Bearer token。 |
 
@@ -394,10 +395,17 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 - `qwen3-coder` (`qwen-coder`)
 - `qwen3-coder-plus`
 
-### Moonshot Kimi (OpenRouter)
+### Moonshot Kimi K3 直連（OpenAI-compatible）
 
-- `kimi-k2.5` (`kimi`)
-- `kimi-k2-thinking`
+- `kimi/kimi-k3[@reasoning=low|high|max]`（別名：`kimi-k3`）
+- 官方模型 ID 是 `kimi-k3`，base URL 是 `https://api.moonshot.ai/v1`。
+- 官方標稱 1M 上下文；KT 採用與 GPT-5.6 相同的運行策略：272K 觸發壓縮，
+  372K 觸發陳舊工具結果省略保底。
+
+### Moonshot Kimi 舊模型（OpenRouter）
+
+- `kimi-k2.6`（相容舊別名：`kimi`）
+- `kimi-k2.7-code`（別名：`kimi-coder`）
 
 ### Moonshot Kimi Code Direct (Anthropic-compatible)
 

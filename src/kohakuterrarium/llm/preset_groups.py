@@ -40,6 +40,12 @@ _CODEX_SPEED_GROUP: dict[str, dict[str, Any]] = {
 # the 2026-07 GPT-5.4/5.5 docs: ``none | low | medium | high | xhigh``.
 # OpenAI's docs use ``none`` (not ``minimal`` — that's OpenRouter's unified
 # name). Defaults: ``medium`` on gpt-5.5, ``none`` on the gpt-5.4 family.
+_KIMI_REASONING_GROUP: dict[str, dict[str, Any]] = {
+    "low": {"reasoning_effort": "low"},
+    "high": {"reasoning_effort": "high"},
+    "max": {"reasoning_effort": "max"},
+}
+
 _OPENAI_REASONING_GROUP: dict[str, dict[str, Any]] = {
     "none": {"extra_body.reasoning.effort": "none"},
     "low": {"extra_body.reasoning.effort": "low"},

@@ -35,6 +35,7 @@ _BUILTIN_PROVIDER_NAMES: set[str] = {
     "anthropic",
     "gemini",
     "mimo",
+    "kimi",
     "kimi-code",
     "glm-coding",
 }
@@ -109,6 +110,12 @@ def _built_in_providers() -> dict[str, LLMBackend]:
             backend_type="openai",
             base_url="https://api.xiaomimimo.com/v1",
             api_key_env="MIMO_API_KEY",
+        ),
+        "kimi": LLMBackend(
+            name="kimi",
+            backend_type="openai",
+            base_url="https://api.moonshot.ai/v1",
+            api_key_env="MOONSHOT_API_KEY",
         ),
         "kimi-code": LLMBackend(
             name="kimi-code",

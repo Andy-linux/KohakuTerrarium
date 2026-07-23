@@ -63,6 +63,8 @@ class TestLoadBackends:
         assert backends["openai"].base_url == "https://api.openai.com/v1"
         assert backends["openrouter"].base_url == "https://openrouter.ai/api/v1"
         assert backends["anthropic"].backend_type == "anthropic"
+        assert backends["kimi"].backend_type == "openai"
+        assert backends["kimi"].base_url == "https://api.moonshot.ai/v1"
         assert backends["kimi-code"].backend_type == "anthropic"
         assert backends["kimi-code"].base_url == "https://api.kimi.com/coding/"
         assert backends["glm-coding"].backend_type == "anthropic"

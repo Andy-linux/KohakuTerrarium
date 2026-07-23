@@ -357,6 +357,7 @@ Built-in provider types (backends):
 | `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key auth (`ANTHROPIC_API_KEY`). Uses the official `anthropic` SDK. Claude-specific knobs go through `extra_body` (`thinking.*`, `output_config.*`). Prompt-caching markers are auto-applied unless disabled. |
 | `gemini` | `openai` | Google's OpenAI-compat endpoint | API-key auth (`GEMINI_API_KEY`). |
 | `mimo` | `openai` | Xiaomi MiMo | `kt login mimo`. |
+| `kimi` | `openai` | Moonshot Kimi OpenAI-compatible endpoint | API-key auth (`MOONSHOT_API_KEY`). |
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key auth (`KIMI_CODE_API_KEY`). |
 | `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key auth (`GLM_CODING_API_KEY`) with Bearer-token wiring. |
 
@@ -458,10 +459,17 @@ Routed through the native Anthropic-compatible Messages API. Effort via
 - `qwen3-coder` (`qwen-coder`)
 - `qwen3-coder-plus`
 
-### Moonshot Kimi (OpenRouter)
+### Moonshot Kimi K3 Direct (OpenAI-compatible)
 
-- `kimi-k2.5` (`kimi`)
-- `kimi-k2-thinking`
+- `kimi/kimi-k3[@reasoning=low|high|max]` (`kimi-k3`)
+- Official model id: `kimi-k3`; base URL: `https://api.moonshot.ai/v1`.
+- Moonshot advertises a 1M-token context. KT starts compaction at 272K and
+  arms stale-tool elision at 372K, matching the GPT-5.6 operating policy.
+
+### Moonshot Kimi legacy models (OpenRouter)
+
+- `kimi-k2.6` (`kimi`)
+- `kimi-k2.7-code` (`kimi-coder`)
 
 ### Moonshot Kimi Code Direct (Anthropic-compatible)
 

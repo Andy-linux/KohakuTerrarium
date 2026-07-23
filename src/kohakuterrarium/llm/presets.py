@@ -22,6 +22,7 @@ from kohakuterrarium.llm.preset_groups import (
     _GPT56_LUNA_REASONING_GROUP,
     _GPT56_REASONING_GROUP,
     _GROK_EFFORT_GROUP,
+    _KIMI_REASONING_GROUP,
     _MIMO_THINKING_GROUP,
     _MISTRAL_REASONING_GROUP,
     _OPENAI_56_REASONING_GROUP,
@@ -565,6 +566,19 @@ PRESETS: dict[str, dict[str, Any]] = {
         "max_context": 1000000,
         "extra_body": {"reasoning": {"enabled": True, "effort": "high"}},
         "variation_groups": {"reasoning": _OR_REASONING_GROUP},
+    },
+    # ═══════════════════════════════════════════════════════
+    #  Moonshot Kimi K3 Direct API (OpenAI-compatible).
+    #  K3 uses the fixed ``kimi-k3`` model id, always-on thinking,
+    #  and the top-level ``reasoning_effort`` request field.
+    # ═══════════════════════════════════════════════════════
+    "kimi-k3": {
+        "provider": "kimi",
+        "model": "kimi-k3",
+        "max_context": 1000000,
+        "max_output": 131072,
+        "reasoning_effort": "max",
+        "variation_groups": {"reasoning": _KIMI_REASONING_GROUP},
     },
     # ═══════════════════════════════════════════════════════
     #  Moonshot Kimi Code Direct API (Anthropic-compatible).

@@ -257,6 +257,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
             retry_policy=retry_policy,
         )
     provider._profile_max_context = profile.max_context
+    provider._profile_reasoning_effort = profile.reasoning_effort
     # Retain the credential lookup key independently of native-tool identity.
     if profile.provider:
         provider._credential_provider = profile.provider

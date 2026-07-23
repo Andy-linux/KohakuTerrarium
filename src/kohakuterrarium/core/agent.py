@@ -31,7 +31,8 @@ from kohakuterrarium.core.agent_observability import (
 from kohakuterrarium.core.agent_budget_recovery import (
     sync_emergency_drop_conversation,
 )
-from kohakuterrarium.core.compact import CompactConfig, CompactManager
+from kohakuterrarium.core.compact import CompactManager
+from kohakuterrarium.core.compact_policy import build_compact_config
 from kohakuterrarium.core.config import AgentConfig, load_agent_config
 from kohakuterrarium.core.event_inbox import EventInbox, TurnOutcome
 from kohakuterrarium.core.controller_plugins import register_plugin_and_package_commands
@@ -389,19 +390,7 @@ class Agent(
         Restores compact_count from session store if available.
         """
         compact_data = self.config.compact or {}
-        default_compact_max = CompactConfig.max_tokens
-        if hasattr(self.llm, "_profile_max_context"):
-            default_compact_max = self.llm._profile_max_context
-        compact_cfg = CompactConfig(
-            max_tokens=compact_data.get("max_tokens", default_compact_max),
-            threshold=compact_data.get("threshold", CompactConfig.threshold),
-            keep_recent_turns=compact_data.get(
-                "keep_recent_turns", CompactConfig.keep_recent_turns
-            ),
-            cooldown_seconds=compact_data.get(
-                "cooldown_seconds", CompactConfig.cooldown_seconds
-            ),
-        )
+        compact_cfg = build_compact_config(compact_data, self.llm)
         self.compact_manager = CompactManager(compact_cfg)
         self.compact_manager._controller = self.controller
         self.compact_manager._llm = self._build_compact_llm(compact_cfg)
@@ -539,8 +528,11 @@ class Agent(
             or "(no model - backend)"
         )
         compact_cfg = self.compact_manager.config
-        max_context = compact_cfg.max_tokens
-        compact_at = int(max_context * compact_cfg.threshold) if max_context else 0
+        max_context = int(
+            getattr(self.llm, "_profile_max_context", compact_cfg.max_tokens)
+            or compact_cfg.max_tokens
+        )
+        compact_at = compact_cfg.effective_trigger_tokens() if max_context else 0
         # ``llm_name`` carries the canonical ``provider/name[@variations]``
         # identifier so CLI banners, the web ModelSwitcher pill, and
         # future ``/model`` invocations all show the same selector form.

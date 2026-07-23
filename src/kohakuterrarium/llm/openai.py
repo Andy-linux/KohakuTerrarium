@@ -169,6 +169,8 @@ class OpenAIProvider(BaseLLMProvider):
             clone._credential_provider = credential_provider
         if hasattr(self, "_profile_max_context"):
             clone._profile_max_context = self._profile_max_context
+        if hasattr(self, "_profile_reasoning_effort"):
+            clone._profile_reasoning_effort = self._profile_reasoning_effort
         return clone
 
     def reload_credentials(self) -> bool:
@@ -289,7 +291,12 @@ class OpenAIProvider(BaseLLMProvider):
 
         max_tok = kwargs.get("max_tokens", self.config.max_tokens)
         if max_tok is not None:
-            create_kwargs["max_tokens"] = max_tok
+            token_field = (
+                "max_completion_tokens"
+                if create_kwargs["model"] == "kimi-k3"
+                else "max_tokens"
+            )
+            create_kwargs[token_field] = max_tok
 
         if "top_p" in kwargs:
             create_kwargs["top_p"] = kwargs["top_p"]
@@ -302,6 +309,12 @@ class OpenAIProvider(BaseLLMProvider):
         if "extra_body" in kwargs:
             merged_extra.update(kwargs["extra_body"])
         merged_extra = self._sanitize_extra_body(merged_extra)
+        if create_kwargs["model"] == "kimi-k3":
+            reasoning_effort = kwargs.get(
+                "reasoning_effort", getattr(self, "_profile_reasoning_effort", "")
+            )
+            if reasoning_effort:
+                create_kwargs["reasoning_effort"] = reasoning_effort
         if merged_extra:
             create_kwargs["extra_body"] = merged_extra
 
@@ -466,12 +479,23 @@ class OpenAIProvider(BaseLLMProvider):
 
         max_tok = kwargs.get("max_tokens", self.config.max_tokens)
         if max_tok is not None:
-            create_kwargs["max_tokens"] = max_tok
+            token_field = (
+                "max_completion_tokens"
+                if create_kwargs["model"] == "kimi-k3"
+                else "max_tokens"
+            )
+            create_kwargs[token_field] = max_tok
 
         merged_extra = {**self.extra_body}
         if "extra_body" in kwargs:
             merged_extra.update(kwargs["extra_body"])
         merged_extra = self._sanitize_extra_body(merged_extra)
+        if create_kwargs["model"] == "kimi-k3":
+            reasoning_effort = kwargs.get(
+                "reasoning_effort", getattr(self, "_profile_reasoning_effort", "")
+            )
+            if reasoning_effort:
+                create_kwargs["reasoning_effort"] = reasoning_effort
         if merged_extra:
             create_kwargs["extra_body"] = merged_extra
 

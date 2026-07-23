@@ -4,7 +4,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.bootstrap.plugins import init_plugins
-from kohakuterrarium.core.compact import CompactConfig, CompactManager
+from kohakuterrarium.core.compact import CompactManager
+from kohakuterrarium.core.compact_policy import build_compact_config
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.modules.plugin.base import PluginContext
@@ -57,18 +58,7 @@ def build_compact_manager(
     if not config.compact:
         return None
     data = config.compact
-    default_max = getattr(llm, "_profile_max_context", CompactConfig.max_tokens)
-    cm = CompactManager(
-        CompactConfig(
-            max_tokens=int(data.get("max_tokens") or default_max),
-            threshold=float(data.get("threshold", 0.75)),
-            keep_recent_turns=int(data.get("keep_recent_turns", 4)),
-            cooldown_seconds=float(
-                data.get("cooldown", data.get("cooldown_seconds", 20.0))
-            ),
-            compact_model=data.get("compact_model"),
-        )
-    )
+    cm = CompactManager(build_compact_config(data, llm))
     cm._llm = llm
     cm._agent_name = config.name
     return cm
