@@ -3798,10 +3798,16 @@ const _chatStoreOptions = {
           console.warn("Failed to edit message:", e)
           const error = this._failBranchOperation(tab, e)
           if (e?.response?.status === 409) {
+            // The saved override may be the stale selector that caused the
+            // conflict. Drop it before fetching so even a transient history
+            // failure cannot make the next retry submit the same bad view.
+            delete this.branchViewByTab[tab]
+            this._rebuildMessages(tab)
             try {
               await this._resyncHistory(tab, { forceCanonical: true })
             } catch (resyncError) {
               console.warn("Failed to resync history after edit conflict:", resyncError)
+              this._scheduleBranchResync(tab)
             }
           }
           return this._branchOperationResult(false, tab, null, error)
