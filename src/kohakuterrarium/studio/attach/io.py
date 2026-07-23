@@ -50,7 +50,7 @@ def _session_info_frame(creature: Any) -> dict[str, Any]:
     compact_at = 0
     if compact_manager is not None and max_context:
         try:
-            compact_at = int(max_context * compact_manager.config.threshold)
+            compact_at = compact_manager.config.effective_trigger_tokens()
         except Exception:
             compact_at = 0
     return {

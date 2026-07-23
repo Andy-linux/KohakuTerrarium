@@ -562,8 +562,8 @@ class Creature:
         max_context = getattr(agent.llm, "_profile_max_context", 0)
         compact_threshold = 0
         if agent.compact_manager and max_context:
-            compact_threshold = int(
-                max_context * agent.compact_manager.config.threshold
+            compact_threshold = (
+                agent.compact_manager.config.effective_trigger_tokens()
             )
 
         profile_data: dict[str, str] = {"provider": getattr(agent.llm, "provider", "")}

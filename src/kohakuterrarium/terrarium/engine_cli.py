@@ -426,7 +426,7 @@ def _seed_tab_models(tui: TUISession, graph_creatures: Iterable[Any]) -> None:
         compact_mgr = getattr(agent, "compact_manager", None)
         if compact_mgr and compact_mgr.config.max_tokens:
             max_ctx = compact_mgr.config.max_tokens
-            compact_at = int(max_ctx * compact_mgr.config.threshold)
+            compact_at = compact_mgr.config.effective_trigger_tokens()
         tui.update_target_model(creature.creature_id, model, max_ctx, compact_at)
 
 
@@ -447,7 +447,7 @@ def _update_session_info(
     compact_mgr = getattr(focus, "compact_manager", None)
     if compact_mgr:
         max_ctx = compact_mgr.config.max_tokens
-        compact_at = int(max_ctx * compact_mgr.config.threshold) if max_ctx else 0
+        compact_at = compact_mgr.config.effective_trigger_tokens() if max_ctx else 0
         tui.set_context_limits(max_ctx, compact_at)
 
 
