@@ -542,3 +542,9 @@ pre-flight) are authoritative. The compressed version:
   is the runtime concept (`root:` is just recipe syntax).
 - **Never edit** `src/kohakuterrarium/web_dist/` by hand; it's Vite build
   output.
+
+- Always respond in Simplified Chinese unless instructed otherwise.
+- Use first-principles reasoning.
+- Strictly scope all rg/grep searches (use specific paths/globs) as the local workspace has millions of files.
+- After every finalized plan and each substantive milestone, write a brief record and push it once to a dedicated branch; create a private repo or branch if missing.
+---
