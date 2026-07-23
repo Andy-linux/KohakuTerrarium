@@ -108,10 +108,24 @@ class TestCompactConfig:
         c = CompactConfig()
         assert c.max_tokens == DEFAULT_MAX_TOKENS
         assert c.threshold == DEFAULT_THRESHOLD
+        assert c.trigger_tokens is None
+        assert c.tool_elision_tokens is None
+        assert c.effective_trigger_tokens() == int(DEFAULT_MAX_TOKENS * DEFAULT_THRESHOLD)
+        assert c.effective_tool_elision_tokens() == c.effective_trigger_tokens()
         assert c.keep_recent_turns == DEFAULT_KEEP_RECENT
         assert c.enabled is True
         assert c.cooldown_seconds == 30.0
         assert c.compact_model is None
+
+    def test_absolute_boundaries_are_independent(self):
+        c = CompactConfig(
+            max_tokens=400_000,
+            threshold=0.8,
+            trigger_tokens=272_000,
+            tool_elision_tokens=372_000,
+        )
+        assert c.effective_trigger_tokens() == 272_000
+        assert c.effective_tool_elision_tokens() == 372_000
 
 
 # ── should_compact ───────────────────────────────────────────────
@@ -150,6 +164,79 @@ class TestShouldCompact:
         finally:
             mgr._dispatch.force_release()
 
+
+class TestToolElisionFallback:
+    def test_failed_compact_arms_fallback_only_under_token_pressure(self):
+        armed: list[str] = []
+        mgr = _build_mgr()
+        mgr.config.max_tokens = 400_000
+        mgr.config.threshold = 0.8
+        mgr.config.trigger_tokens = 272_000
+        mgr.config.tool_elision_tokens = 372_000
+        mgr._controller._last_usage = {"prompt_tokens": 372_000}
+        mgr._controller.request_tool_elision_fallback = armed.append
+
+        mgr._emit_compact_skipped("summary_failed", "failed")
+
+        assert armed == ["summary_failed"]
+
+    def test_failed_compact_below_threshold_does_not_arm_fallback(self):
+        armed: list[str] = []
+        mgr = _build_mgr()
+        mgr.config.max_tokens = 400_000
+        mgr.config.threshold = 0.8
+        mgr.config.trigger_tokens = 272_000
+        mgr.config.tool_elision_tokens = 372_000
+        mgr._controller._last_usage = {"prompt_tokens": 371_999}
+        mgr._controller.request_tool_elision_fallback = armed.append
+
+        mgr._emit_compact_skipped("summary_failed", "failed")
+
+        assert armed == []
+
+
+    def test_failed_compact_uses_elision_boundary_not_trigger_boundary(self):
+        armed: list[str] = []
+        mgr = _build_mgr()
+        mgr.config.max_tokens = 400_000
+        mgr.config.threshold = 0.8
+        mgr.config.trigger_tokens = 272_000
+        mgr.config.tool_elision_tokens = 372_000
+        mgr._controller._last_usage = {"prompt_tokens": 300_000}
+        mgr._controller.request_tool_elision_fallback = armed.append
+
+        mgr._emit_compact_skipped("summary_failed", "failed")
+
+        assert armed == []
+
+    def test_compaction_starts_at_absolute_trigger_boundary(self):
+        mgr = CompactManager(
+            CompactConfig(
+                max_tokens=400_000,
+                threshold=0.8,
+                trigger_tokens=272_000,
+                tool_elision_tokens=372_000,
+            )
+        )
+        assert mgr.should_compact(271_999) is False
+        assert mgr.should_compact(272_000) is True
+
+    def test_running_compact_arms_elision_only_at_later_boundary(self):
+        armed: list[str] = []
+        mgr = _build_mgr()
+        mgr.config.max_tokens = 400_000
+        mgr.config.threshold = 0.8
+        mgr.config.trigger_tokens = 272_000
+        mgr.config.tool_elision_tokens = 372_000
+        mgr._controller.request_tool_elision_fallback = armed.append
+        lease = mgr._dispatch.try_acquire()
+        try:
+            assert mgr.maybe_arm_tool_elision_fallback(371_999) is False
+            assert armed == []
+            assert mgr.maybe_arm_tool_elision_fallback(372_000) is True
+            assert armed == ["tool_elision_threshold"]
+        finally:
+            mgr._dispatch.release(lease)
 
 # ── trigger_compact ──────────────────────────────────────────────
 

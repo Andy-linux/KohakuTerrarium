@@ -146,6 +146,10 @@ class Controller:
 
         # Token usage tracking
         self._last_usage: dict[str, int] = {}
+        # Auto-compaction arms this one-shot fallback only after an over-threshold
+        # compaction attempt fails. Normal turns never rewrite sent history.
+        self._tool_elision_fallback_pending = False
+        self._tool_elision_fallback_reason = ""
 
         # The parent agent attaches this after construction so generated binary
         # content shares the graph's session lifecycle.
@@ -197,6 +201,16 @@ class Controller:
 
         # Setup system prompt
         self._setup_system_prompt()
+
+    def request_tool_elision_fallback(self, reason: str) -> None:
+        """Arm one cache-breaking cleanup after compact failed under pressure."""
+        self._tool_elision_fallback_pending = True
+        self._tool_elision_fallback_reason = reason
+
+    def clear_tool_elision_fallback(self) -> None:
+        """Cancel a pending cleanup after a new/successful compact attempt."""
+        self._tool_elision_fallback_pending = False
+        self._tool_elision_fallback_reason = ""
 
     def _get_parser(self) -> StreamParser:
         """Build a parser from the registry's current callable surface."""
@@ -726,27 +740,41 @@ class Controller:
         user_content, combined_text = self._build_turn_context(events)
         # Tool continuations and unedited regeneration reuse existing context;
         # appending an empty user message would corrupt provider turn ordering.
-        skip_empty = (
-            not combined_text.strip()
-            and (self._is_native_mode or all(e.type == "tool_complete" for e in events))
-        ) or any(
-            e.type == "user_input"
+        tool_only_round = bool(events) and all(
+            e.type == EventType.TOOL_COMPLETE for e in events
+        )
+        unedited_rerun = any(
+            e.type == EventType.USER_INPUT
             and e.context.get("rerun")
             and not e.context.get("edited")
             for e in events
         )
+        skip_empty = (
+            not combined_text.strip()
+            and (self._is_native_mode or tool_only_round)
+        ) or unedited_rerun
         if not skip_empty:
             msg = self.conversation.append("user", user_content)
             # Pure tool-feedback rounds are tagged so their results can
             # be elided once the round is no longer the latest; a batch
             # carrying any real user input is never tagged (and never
             # elided).
-            if events and all(e.type == EventType.TOOL_COMPLETE for e in events):
+            if tool_only_round:
                 msg.metadata["kind"] = TOOL_FEEDBACK_KIND
 
-        # Only the latest round keeps full tool output; older rounds are
-        # stubbed in place so tool results never accumulate in context.
-        elide_stale_tool_results(self.conversation)
+        # Rewriting any message already sent to the provider invalidates the
+        # prompt-cache prefix. Only a failed over-threshold compact attempt may
+        # arm this fallback; successful/ordinary turns leave history immutable.
+        if self._tool_elision_fallback_pending:
+            elided = elide_stale_tool_results(self.conversation)
+            if elided:
+                logger.warning(
+                    "Tool-result elision fallback applied",
+                    count=elided,
+                    reason=self._tool_elision_fallback_reason,
+                )
+                self._tool_elision_fallback_pending = False
+                self._tool_elision_fallback_reason = ""
 
         messages = self.conversation.to_messages()
         messages = await self._resolve_message_files(messages)

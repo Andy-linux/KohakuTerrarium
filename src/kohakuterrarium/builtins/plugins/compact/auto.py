@@ -30,4 +30,6 @@ class AutoCompactPlugin(BasePlugin):
         prompt_tokens = int(usage.get("prompt_tokens") or 0)
         if self._manager.should_compact(prompt_tokens):
             self._manager.trigger_compact()
+        else:
+            self._manager.maybe_arm_tool_elision_fallback(prompt_tokens)
         return None

@@ -51,15 +51,39 @@ STALE_USAGE_WINDOW_SECONDS = 900.0
 
 @dataclass
 class CompactConfig:
-    """Configuration for auto-compaction."""
+    """Configuration for auto-compaction.
+
+    ``threshold`` remains the backwards-compatible fractional trigger. New
+    configurations should prefer explicit token boundaries so the compaction
+    trigger and the destructive fallback boundary can be independent:
+
+    - ``trigger_tokens`` starts background compaction.
+    - ``tool_elision_tokens`` permits one-shot stale-tool-result elision only
+      after a compaction attempt has failed or been skipped.
+    """
 
     max_tokens: int = DEFAULT_MAX_TOKENS
     threshold: float = DEFAULT_THRESHOLD
+    trigger_tokens: int | None = None
+    tool_elision_tokens: int | None = None
     keep_recent_turns: int = DEFAULT_KEEP_RECENT
     enabled: bool = True
     cooldown_seconds: float = 30.0
     # If set, use a different model for summarization (cheaper/faster)
     compact_model: str | None = None
+
+    def effective_trigger_tokens(self) -> int:
+        """Return the absolute prompt-token count that starts compaction."""
+        if self.trigger_tokens is not None:
+            return max(1, int(self.trigger_tokens))
+        return max(1, int(self.max_tokens * self.threshold))
+
+    def effective_tool_elision_tokens(self) -> int:
+        """Return the pressure boundary for destructive fallback cleanup."""
+        if self.tool_elision_tokens is not None:
+            return max(1, int(self.tool_elision_tokens))
+        # Preserve the historical behavior when no separate boundary is set.
+        return self.effective_trigger_tokens()
 
 
 class CompactManager:
@@ -109,7 +133,7 @@ class CompactManager:
 
         if prompt_tokens <= 0:
             return False
-        if prompt_tokens < self.config.max_tokens * self.config.threshold:
+        if prompt_tokens < self.config.effective_trigger_tokens():
             return False
         return not self._usage_is_stale_after_splice()
 
@@ -128,7 +152,7 @@ class CompactManager:
         chars = sum(len(extract_message_text(m) or "") for m in messages)
         # ``chars // 2`` deliberately over-estimates tokens so only a
         # conversation FAR below threshold vetoes the trigger.
-        return chars // 2 < self.config.max_tokens * self.config.threshold
+        return chars // 2 < self.config.effective_trigger_tokens()
 
     def trigger_compact(self) -> bool:
         """Start compaction as a background task.
@@ -190,6 +214,7 @@ class CompactManager:
                 boundary=boundary,
             )
             self._last_skip_reason = "too_short"
+            self._request_tool_elision_fallback("too_short")
             return False
 
         lease = self._dispatch.try_acquire()
@@ -234,6 +259,7 @@ class CompactManager:
             )
 
         self._last_skip_reason = ""
+        self._clear_tool_elision_fallback()
         self._compact_task = asyncio.create_task(self._run_compact(lease))
         logger.info(
             "Auto-compact triggered",
@@ -256,6 +282,54 @@ class CompactManager:
                     "round": self._compact_count + 1,
                 },
             )
+        self._request_tool_elision_fallback(reason)
+
+    def maybe_arm_tool_elision_fallback(self, prompt_tokens: int) -> bool:
+        """Arm one-shot cleanup when an in-flight compact cannot keep up.
+
+        Compaction starts at ``trigger_tokens`` and may run in parallel with
+        more tool rounds. If those rounds push the observed prompt beyond the
+        independent ``tool_elision_tokens`` boundary while compaction is still
+        running, arm the cache-breaking cleanup for the next request. A
+        successful splice clears the flag; a failed/skipped compact also uses
+        the same fallback path in ``_emit_compact_skipped``.
+        """
+        if not self.is_compacting:
+            return False
+        if int(prompt_tokens or 0) < self.config.effective_tool_elision_tokens():
+            return False
+        controller = self._controller
+        request_fallback = getattr(
+            controller, "request_tool_elision_fallback", None
+        ) if controller is not None else None
+        if not callable(request_fallback):
+            return False
+        request_fallback("tool_elision_threshold")
+        return True
+
+    def _request_tool_elision_fallback(self, reason: str) -> None:
+        """Arm destructive cleanup after pressure makes it necessary."""
+        controller = self._controller
+        if controller is None:
+            return
+        usage = getattr(controller, "_last_usage", {}) or {}
+        prompt_tokens = int(usage.get("prompt_tokens", 0) or 0)
+        threshold = self.config.effective_tool_elision_tokens()
+        if prompt_tokens < threshold:
+            return
+        request_fallback = getattr(
+            controller, "request_tool_elision_fallback", None
+        )
+        if callable(request_fallback):
+            request_fallback(reason)
+
+    def _clear_tool_elision_fallback(self) -> None:
+        controller = self._controller
+        clear_fallback = getattr(
+            controller, "clear_tool_elision_fallback", None
+        )
+        if callable(clear_fallback):
+            clear_fallback()
 
     async def _run_compact(self, lease: SingleFlightLease | None = None) -> None:
         """Background compaction task."""
@@ -399,6 +473,7 @@ class CompactManager:
 
             self._compact_count += 1
             self._last_compact_time = time.time()
+            self._clear_tool_elision_fallback()
             # The next round's usage still measures the pre-splice
             # prompt — drop it so it can't re-trigger a compact.
             if self._controller is not None:

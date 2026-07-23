@@ -755,3 +755,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         prompt_tokens = last_usage.get("prompt_tokens", 0)
         if self.compact_manager.should_compact(prompt_tokens):
             self.compact_manager.trigger_compact()
+        else:
+            # A compact may have started at the lower trigger boundary and
+            # still be running while parallel tool rounds grow the prompt.
+            # Only crossing the independent elision boundary arms the
+            # one-shot cache-breaking fallback.
+            self.compact_manager.maybe_arm_tool_elision_fallback(prompt_tokens)

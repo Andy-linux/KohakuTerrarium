@@ -149,7 +149,7 @@ class TestEphemeralMode:
 
 
 class TestStaleToolResultElision:
-    async def test_prior_round_results_elided_from_context(self):
+    async def test_tool_continuation_preserves_prior_result_below_pressure(self):
         env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
         big = "X" * 2000
         await env.controller.push_event(
@@ -157,6 +157,14 @@ class TestStaleToolResultElision:
         )
         async for _ in env.controller.run_once():
             pass
+        first_feedback = [
+            m
+            for m in env.controller.conversation.get_messages()
+            if (m.metadata or {}).get("kind") == TOOL_FEEDBACK_KIND
+        ]
+        assert len(first_feedback) == 1
+        original_content = first_feedback[0].content
+
         await env.controller.push_event(
             create_tool_complete_event("job2", "round2 output " + big)
         )
@@ -169,11 +177,81 @@ class TestStaleToolResultElision:
             if (m.metadata or {}).get("kind") == TOOL_FEEDBACK_KIND
         ]
         assert len(feedback) == 2
-        # Round-1 results were stubbed before the round-2 LLM call; the
-        # latest round keeps its full output.
-        assert ELISION_MARKER in feedback[0].content
-        assert big not in feedback[0].content
+        # Rewriting content already sent in round 1 invalidates the prompt-cache
+        # prefix. Below context pressure, tool continuations keep it immutable.
+        assert feedback[0].content == original_content
+        assert ELISION_MARKER not in feedback[0].content
         assert big in feedback[1].content
+
+    async def test_compact_failure_fallback_elides_prior_result_once(self):
+        env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
+        big = "X" * 2000
+        await env.controller.push_event(
+            create_tool_complete_event("job1", "round1 output " + big)
+        )
+        async for _ in env.controller.run_once():
+            pass
+        env.controller._tool_elision_fallback_pending = True
+
+        await env.controller.push_event(
+            create_tool_complete_event("job2", "round2 output " + big)
+        )
+        async for _ in env.controller.run_once():
+            pass
+
+        feedback = [
+            m
+            for m in env.controller.conversation.get_messages()
+            if (m.metadata or {}).get("kind") == TOOL_FEEDBACK_KIND
+        ]
+        assert ELISION_MARKER in feedback[0].content
+        assert big in feedback[1].content
+        assert env.controller._tool_elision_fallback_pending is False
+
+    async def test_real_user_turn_preserves_prior_tool_results(self):
+        env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
+        big = "X" * 2000
+        await env.controller.push_event(
+            create_tool_complete_event("job1", "round1 output " + big)
+        )
+        async for _ in env.controller.run_once():
+            pass
+
+        await env.controller.push_event(create_user_input_event("next question"))
+        async for _ in env.controller.run_once():
+            pass
+
+        feedback = [
+            m
+            for m in env.controller.conversation.get_messages()
+            if (m.metadata or {}).get("kind") == TOOL_FEEDBACK_KIND
+        ]
+        assert ELISION_MARKER not in feedback[0].content
+        assert big in feedback[0].content
+
+    async def test_unedited_rerun_preserves_prior_tool_result(self):
+        env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
+        big = "X" * 2000
+        await env.controller.push_event(
+            create_tool_complete_event("job1", "round1 output " + big)
+        )
+        async for _ in env.controller.run_once():
+            pass
+        feedback = [
+            m
+            for m in env.controller.conversation.get_messages()
+            if (m.metadata or {}).get("kind") == TOOL_FEEDBACK_KIND
+        ]
+        original_content = feedback[0].content
+
+        await env.controller.push_event(
+            create_user_input_event("", rerun=True, edited=False)
+        )
+        async for _ in env.controller.run_once():
+            pass
+
+        assert feedback[0].content == original_content
+        assert ELISION_MARKER not in feedback[0].content
 
     async def test_real_user_input_is_never_tagged_or_elided(self):
         env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()

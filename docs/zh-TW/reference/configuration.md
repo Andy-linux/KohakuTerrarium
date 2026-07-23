@@ -262,7 +262,9 @@ subagents:
 |---|---|---|---|
 | `enabled` | bool | `true` | 開啟壓縮。 |
 | `max_tokens` | int | profile 預設 | 目標 token 上限。 |
-| `threshold` | float | `0.8` | 達到 `max_tokens` 多少比例時啟動壓縮。 |
+| `threshold` | float | `0.8` | 相容舊設定：達到 `max_tokens` 多少比例時啟動壓縮。若設定 `trigger_tokens`，以絕對 token 邊界為準。 |
+| `trigger_tokens` | int | （未設定） | 直接指定啟動背景壓縮的 prompt token 邊界，例如 `272000`。 |
+| `tool_elision_tokens` | int | 與壓縮觸發邊界相同 | 壓縮失敗或略過後，允許一次性省略陳舊工具結果的壓力邊界，例如 `372000`。 |
 | `keep_recent_turns` | int | `8` | 原樣保留的回合數。 |
 | `compact_model` | str | 控制器的 model | 摘要用的 LLM 覆寫。 |
 

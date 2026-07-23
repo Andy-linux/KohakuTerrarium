@@ -330,7 +330,9 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 |---|---|---|---|
 | `enabled` | bool | `true` | Turn compaction on. |
 | `max_tokens` | int | profile-default | Target token ceiling. |
-| `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
+| `threshold` | float | `0.8` | Backwards-compatible fraction of `max_tokens` at which compaction starts. If `trigger_tokens` is set, the absolute boundary wins. |
+| `trigger_tokens` | int | (unset) | Absolute prompt-token boundary for starting background compaction, e.g. `272000`. |
+| `tool_elision_tokens` | int | same as compact trigger | Pressure boundary for one-shot stale-tool-result elision after compaction fails or is skipped; can be set independently, e.g. `372000`. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
 | `compact_model` | str | controller's model | Override LLM used for summarisation. |
 
