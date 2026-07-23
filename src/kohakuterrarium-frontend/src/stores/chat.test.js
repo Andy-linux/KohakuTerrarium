@@ -1930,9 +1930,9 @@ describe("chat store — user_input_injected (Feat 3 mid-turn)", () => {
     getHistorySpy.mockRestore()
   })
 
-  it("edit rejected by the backend (HTTP error response) still rolls back and reopens the editor", async () => {
-    // A genuine backend rejection (HTTP 4xx — no branch was opened)
-    // must roll back and return false so the editor reopens.
+  it("edit conflict rolls back, resyncs canonical history, and preserves the backend detail", async () => {
+    // A stale branch rejection must discard the speculative branch and
+    // immediately adopt the server's canonical history before reopening.
     const chat = useChatStore()
     chat._instanceId = "agent_1"
     chat._instanceGraphId = "agent_1"
@@ -1948,15 +1948,24 @@ describe("chat store — user_input_injected (Feat 3 mid-turn)", () => {
       { type: "processing_end", event_id: 5, turn_index: 1, branch_id: 1 },
     ]
     chat.eventsByTab = { main: [...originalEvents] }
-    chat.branchViewByTab = {}
+    chat.branchViewByTab = { main: { 1: 99 } }
     const { messages: initialMsgs } = _replayEvents([], originalEvents)
     chat.messagesByTab = { main: initialMsgs }
 
     const importActual = await vi.importActual("@/utils/api")
-    const httpErr = Object.assign(new Error("Request failed with status code 400"), {
-      response: { status: 400 },
+    const httpErr = Object.assign(new Error("Request failed with status code 409"), {
+      response: { status: 409, data: { detail: "branch view is stale" } },
     })
     const editSpy = vi.spyOn(importActual.agentAPI, "editMessage").mockRejectedValue(httpErr)
+    const historySpy = vi.spyOn(importActual.terrariumAPI, "getHistory").mockResolvedValue({
+      events: [
+        { type: "user_input", event_id: 10, turn_index: 1, branch_id: 2, content: "remote" },
+        { type: "user_message", event_id: 11, turn_index: 1, branch_id: 2, content: "remote" },
+        { type: "text_chunk", event_id: 12, turn_index: 1, branch_id: 2, content: "canonical" },
+        { type: "processing_end", event_id: 13, turn_index: 1, branch_id: 2 },
+      ],
+      parent_paths: { "1:2": [] },
+    })
 
     const userIdx = chat.messagesByTab.main.findIndex((m) => m.role === "user")
     const ok = await chat.editMessage(userIdx, "A-edit", {
@@ -1967,11 +1976,16 @@ describe("chat store — user_input_injected (Feat 3 mid-turn)", () => {
 
     expect(ok.ok).toBe(false)
     const allText = JSON.stringify(chat.messagesByTab.main)
-    expect(allText).toContain("old-to-A")
+    expect(allText).toContain("canonical")
+    expect(allText).not.toContain("old-to-A")
+    expect(chat.eventsByTab.main.some((event) => event.branch_id === 2)).toBe(true)
     expect(chat.branchViewByTab.main?.[1]).toBeUndefined()
+    expect(chat.branchOperationErrorByTab.main).toBe("branch view is stale")
     expect(chat._branchResyncPendingByTab.main).toBeUndefined()
+    expect(historySpy).toHaveBeenCalledWith("agent_1", "main")
 
     chat._clearBranchResyncTimers()
+    historySpy.mockRestore()
     editSpy.mockRestore()
   })
 

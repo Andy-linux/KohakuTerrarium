@@ -3341,8 +3341,13 @@ const _chatStoreOptions = {
     },
 
     _failBranchOperation(tab, error) {
+      const detail = error?.response?.data?.detail
       const message =
-        error instanceof Error ? error.message : String(error || "Branch operation failed")
+        typeof detail === "string" && detail.trim()
+          ? detail
+          : error instanceof Error
+            ? error.message
+            : String(error || "Branch operation failed")
       this.branchOperationByTab[tab] = null
       this.branchOperationErrorByTab[tab] = message
       return message
@@ -3792,6 +3797,13 @@ const _chatStoreOptions = {
           }
           console.warn("Failed to edit message:", e)
           const error = this._failBranchOperation(tab, e)
+          if (e?.response?.status === 409) {
+            try {
+              await this._resyncHistory(tab, { forceCanonical: true })
+            } catch (resyncError) {
+              console.warn("Failed to resync history after edit conflict:", resyncError)
+            }
+          }
           return this._branchOperationResult(false, tab, null, error)
         }
         if (turnIndex != null && editResponse?.branch_id != null) {
@@ -3986,6 +3998,9 @@ const _chatStoreOptions = {
         // "I switched to branch 1 of turn 2, did an unrelated action,
         // and was yanked back to the latest branch."
         this.eventsByTab[tab] = _dedupeAdjacentDuplicateEvents(data.events)
+        if (options.forceCanonical) {
+          delete this.branchViewByTab[tab]
+        }
         if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
         this._restoreTokenUsage(tab, this.eventsByTab[tab])
         const pendingJobs = this._rebuildMessages(tab, fetchedAt)
