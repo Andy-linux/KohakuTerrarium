@@ -14,9 +14,10 @@ from kohakuterrarium.cli._config_layers import (
 )
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.serving.web import run_web_server
+from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import enable_stderr_logging
 
-RUN_DIR = Path.home() / ".kohakuterrarium" / "run"
+RUN_DIR = config_dir() / "run"
 PID_PATH = RUN_DIR / "web.pid"
 STATE_PATH = RUN_DIR / "web.json"
 LOG_PATH = RUN_DIR / "web.log"
