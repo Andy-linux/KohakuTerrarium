@@ -169,6 +169,11 @@ class AgentConfig:
     # research-only creature that shouldn't produce images.
     disable_provider_tools: list[str] = field(default_factory=list)
 
+    # Opt out of Terrarium tools that the engine would otherwise inject.
+    # This only gates automatic registration; a tool explicitly listed in
+    # ``tools`` remains available.
+    disable_engine_tools: list[str] = field(default_factory=list)
+
     compact: dict[str, Any] | None = None
 
     startup_trigger: dict[str, Any] | None = None

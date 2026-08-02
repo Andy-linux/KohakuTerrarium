@@ -33,9 +33,14 @@ class _RegistryAgent:
     """Minimal agent-like with a real :class:`Registry` so the
     ``force_register_*`` helpers actually register tools."""
 
-    def __init__(self):
+    def __init__(self, *, disabled_engine_tools=()):
         self.registry = Registry()
         self.executor = None
+        self.config = type(
+            "Config",
+            (),
+            {"disable_engine_tools": list(disabled_engine_tools)},
+        )()
 
 
 # ---------------------------------------------------------------------------
@@ -85,6 +90,19 @@ class TestToolRegistrationTiers:
         # graph-mutating surface.
         assert "group_add_node" not in names
         assert "group_channel" not in names
+
+    def test_config_can_disable_selected_auto_injected_tools(self):
+        agent = _RegistryAgent(disabled_engine_tools=["group_send", "send_channel"])
+        tg.force_register_basic_tools(agent)
+        assert "group_send" not in agent.registry.list_tools()
+        assert "send_channel" not in agent.registry.list_tools()
+
+    def test_disable_engine_tools_does_not_remove_explicit_tool(self):
+        agent = _RegistryAgent(disabled_engine_tools=["group_send"])
+        explicit = get_builtin_tool("group_send")
+        agent.registry.register_tool(explicit)
+        tg.force_register_basic_tools(agent)
+        assert agent.registry.get_tool("group_send") is explicit
 
     def test_privileged_tools_only_after_elevation(self):
         """``force_register_privileged_tools`` adds the full

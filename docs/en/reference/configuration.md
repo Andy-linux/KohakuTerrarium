@@ -66,6 +66,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `tool_format` | str \| dict | `"bracket"` | no | `bracket`, `xml`, `native`, or a custom dict format. `native` requires the configured LLM provider to support structured tool calling. |
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Lifecycle plugins. See [Plugins](#plugins). |
+| `disable_engine_tools` | list[str] | `[]` | no | Skip selected Terrarium engine auto-injected tools (for example `group_send` and `send_channel`); explicitly configured tools with the same name remain available. |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
 | `memory` | dict | `{}` | no | `memory.embedding.{provider,model}`. See [Memory](#memory). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |

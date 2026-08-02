@@ -50,8 +50,13 @@ def _register_named(agent: Any, names: tuple[str, ...]) -> None:
     get_tool = getattr(registry, "get_tool", None)
     if not callable(register):
         return
+    disabled = set(
+        getattr(getattr(agent, "config", None), "disable_engine_tools", ()) or ()
+    )
     registered_any = False
     for name in names:
+        if name in disabled:
+            continue
         if callable(get_tool) and get_tool(name) is not None:
             continue
         tool = get_builtin_tool(name)

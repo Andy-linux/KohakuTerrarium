@@ -29,3 +29,11 @@ Configuration interpolation now accepts `${VAR:?message}`. Unlike the legacy
 The role recipes can therefore require four explicit profile selectors while
 still allowing each selector to include its own model variation/reasoning level.
 The interpolation and config/profile regression set passes 175 tests.
+
+## Selective engine tools
+
+`disable_engine_tools` now gates only Terrarium's automatic tool injection. It
+does not remove an explicitly configured tool. This lets bounded specialist
+roles omit `group_send` and `send_channel`, preventing manual duplicate result
+delivery while General keeps the full privileged surface. Configuration,
+registration and recipe regressions pass 140 tests.

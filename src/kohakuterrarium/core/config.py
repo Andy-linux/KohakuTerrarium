@@ -447,6 +447,7 @@ def _construct_agent_config(
         output_wiring=parse_wiring_list(config_data.get("output_wiring")),
         skills=list(config_data.get("skills") or []),
         disable_provider_tools=list(config_data.get("disable_provider_tools") or []),
+        disable_engine_tools=list(config_data.get("disable_engine_tools") or []),
         skill_index_budget_bytes=int(config_data.get("skill_index_budget_bytes", 4096)),
         framework_hint_overrides=dict(
             config_data.get("framework_hint_overrides")
