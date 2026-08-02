@@ -63,3 +63,27 @@ The frontend passes 951 tests across 94 files, ESLint exits successfully and
 the production build completes. Existing CRLF/prettier and Vite chunk warnings
 remain non-fatal. Repository-wide Ruff checks and Black checks for all changed
 Python files pass.
+
+## Native deployment acceptance
+
+The editable core install points at commit `be60913c`; `lin-terrariums` remains
+an editable local package. The Windows daemon runs natively at
+`127.0.0.1:8001` with `KT_CONFIG_DIR=G:\KohakuTerrarium\config`, reports the
+same commit in `config/run/web.json`, and passes `/healthz` and `/readyz` in
+standalone mode. The `--lab-bind 127.0.0.1:8100` option is retained in the
+launch command; the current official server only opens that transport in
+authenticated `lab-host` mode, so a local standalone deployment does not expose
+port 8100.
+
+The official Studio API created validation graph `graph_6d5022079150` with all
+four real profile bindings. Two same-role General calls went from a cold cache
+to 4,608 cached tokens out of 5,716 prompt tokens (about 80.6%). The emitted
+`cache_stats` event contains `role=root`, the canonical LLM selector and only a
+12-character redacted cache scope.
+
+Observed runtime delivery counts match the recipes: each General completion
+produced one Mentor turn; one direct Researcher completion produced exactly one
+General input and then one Mentor turn; direct Mentor observation did not alter
+General; direct Reviewer chat did not feed General. Reviewer was otherwise idle
+until explicitly contacted. The graph's session and Drive files are stored
+under `G:\KohakuTerrarium\config\sessions`.
