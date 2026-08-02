@@ -19,3 +19,20 @@
 
 This record captures the unmodified upstream baseline. The Windows drive probe
 will be fixed separately before role-feature development starts.
+
+## Resolved baseline gate
+
+- The disconnected-drive probe now fails closed; its 75 related tests pass.
+- The full offline backend run completed with 13,711 passed and 14 skipped;
+  the only remaining failures were two stale E2E assertions plus the upstream
+  multi-node defect journey.
+- The two standalone E2E assertions expected the obsolete intermediate statuses
+  `regenerating` / `edited`. The current API schema and service contract wait for
+  rerun completion and return `completed`; after aligning the assertions, the
+  complete standalone API creature E2E file passes (2/2).
+- `tests/e2e/test_multinode_journey.py` remains excluded from the local-native
+  baseline: it intentionally aggregates 23 unimplemented cross-worker folding,
+  routing and resume requirements. None applies to the requested standalone
+  deployment or the same-process role graph.
+- Effective standalone backend baseline: 13,713 passed, 14 skipped, with the
+  known multi-node defect journey excluded explicitly rather than hidden.

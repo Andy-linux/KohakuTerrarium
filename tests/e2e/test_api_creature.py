@@ -533,7 +533,9 @@ class TestApiCreatureJourney:
             json={"turn_index": 1},
         )
         assert resp.status_code == 200
-        assert resp.json()["status"] == "regenerating"
+        # Regenerate is a completed request/response operation: the service
+        # waits for the rerun and returns the canonical terminal status.
+        assert resp.json()["status"] == "completed"
 
         resp = client.get(f"/api/sessions/{session_id}/creatures/{creature_id}/history")
         assert resp.status_code == 200
@@ -554,7 +556,7 @@ class TestApiCreatureJourney:
             json={"content": "edited hello creature", "turn_index": 1},
         )
         assert resp.status_code == 200
-        assert resp.json()["status"] == "edited"
+        assert resp.json()["status"] == "completed"
 
         resp = client.get(f"/api/sessions/{session_id}/creatures/{creature_id}/history")
         assert resp.status_code == 200
@@ -789,7 +791,7 @@ class TestApiCreatureJourney:
             json={"turn_index": 1},
         )
         assert resp.status_code == 200
-        assert resp.json()["status"] == "regenerating"
+        assert resp.json()["status"] == "completed"
         resp = client.get(f"/api/sessions/{resumed_id}/creatures/alice/history")
         assert resp.status_code == 200
         turn1_branches_after = {
