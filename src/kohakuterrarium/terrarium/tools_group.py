@@ -5,6 +5,7 @@ from typing import Any
 # Direct submodule imports trigger registration without cycling through package init.
 import kohakuterrarium.terrarium.tools_group_channel as _channel_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools_group_lifecycle as _lifecycle_mod  # noqa: F401
+import kohakuterrarium.terrarium.tools_group_observe as _observe_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools_group_send as _send_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools_group_status as _status_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools_group_wire as _wire_mod  # noqa: F401

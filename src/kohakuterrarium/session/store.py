@@ -72,6 +72,7 @@ class SessionStore:
     # Flush on either explicit threshold; KVault's interval remains a fallback.
     DEFAULT_FLUSH_EVERY_N_EVENTS = 4
     DEFAULT_FLUSH_EVERY_N_SECONDS = 1.0
+    MAX_RECENT_EVENTS = 100
 
     def __init__(
         self,
@@ -324,6 +325,85 @@ class SessionStore:
             except Exception as e:
                 logger.warning("Failed to read event", error=str(e), exc_info=True)
         return result
+
+    def get_recent_events(
+        self,
+        agent: str,
+        *,
+        limit: int,
+        after_event_id: int | None = None,
+    ) -> list[dict]:
+        """Read a bounded chronological event window for one agent.
+
+        Unlike :meth:`get_events`, this method never enumerates the event
+        table or flushes the complete cache. A tail read indexes the last
+        ``limit`` role-local sequence keys directly. Cursor reads use the
+        monotonic event id to locate the first unseen role event with a binary
+        search, then read forward under a fixed budget.
+        """
+        if isinstance(limit, bool) or not isinstance(limit, int):
+            raise ValueError("limit must be an integer between 1 and 100")
+        if not 1 <= limit <= self.MAX_RECENT_EVENTS:
+            raise ValueError("limit must be between 1 and 100")
+        if after_event_id is not None and (
+            isinstance(after_event_id, bool)
+            or not isinstance(after_event_id, int)
+            or after_event_id < 0
+        ):
+            raise ValueError("after_event_id must be a non-negative integer")
+
+        total = self._event_seq.get(agent, 0)
+        if total <= 0:
+            return []
+
+        if after_event_id is None:
+            start = max(0, total - limit)
+        else:
+            start = self._first_sequence_after(agent, total, after_event_id)
+
+        result: list[dict] = []
+        # Corrupt/unreadable rows cannot turn a bounded observer read into a
+        # scan. The extra allowance lets an occasional bad row be skipped.
+        read_budget = min(total - start, limit * 2)
+        for seq in range(start, start + read_budget):
+            event = self._read_event_sequence(agent, seq)
+            if event is None:
+                continue
+            if after_event_id is not None:
+                event_id = event.get("event_id")
+                if not isinstance(event_id, int) or event_id <= after_event_id:
+                    continue
+            result.append(event)
+            if len(result) >= limit:
+                break
+        return result
+
+    def _first_sequence_after(self, agent: str, total: int, after_event_id: int) -> int:
+        """Locate the first role sequence newer than a global event cursor."""
+        low, high = 0, total
+        while low < high:
+            middle = (low + high) // 2
+            event = self._read_event_sequence(agent, middle)
+            event_id = event.get("event_id") if event is not None else None
+            if isinstance(event_id, int) and event_id > after_event_id:
+                high = middle
+            else:
+                low = middle + 1
+        return low
+
+    def _read_event_sequence(self, agent: str, sequence: int) -> dict | None:
+        key = f"{agent}:e{sequence:06d}"
+        try:
+            event = self.events[key]
+        except Exception as e:
+            logger.warning(
+                "Failed to read recent event",
+                agent=agent,
+                sequence=sequence,
+                error=str(e),
+            )
+            return None
+        return event if isinstance(event, dict) else None
 
     def get_resumable_events(
         self,

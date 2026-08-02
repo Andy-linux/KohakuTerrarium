@@ -23,3 +23,10 @@ class SessionStoreLike(Protocol):
 
     def flush(self) -> None: ...
     def load_meta(self) -> dict[str, Any]: ...
+    def get_recent_events(
+        self,
+        agent: str,
+        *,
+        limit: int,
+        after_event_id: int | None = None,
+    ) -> list[dict[str, Any]]: ...
