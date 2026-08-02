@@ -27,6 +27,7 @@ from kohakuterrarium.core.events import create_creature_output_event
 from kohakuterrarium.core.output_wiring import (
     ROOT_TARGET,
     OutputWiringEntry,
+    project_content,
     render_prompt,
 )
 from kohakuterrarium.terrarium.graph_identity import (
@@ -239,7 +240,11 @@ class TerrariumOutputWiringResolver:
                     )
                     peer = forwarder.peer_for_target(entry.to, graph_id=source_graph_id)
                     if peer is not None and source_graph_id is not None:
-                        delivered_content = content if entry.with_content else ""
+                        delivered_content = (
+                            project_content(entry, content)
+                            if entry.with_content
+                            else ""
+                        )
                         prompt_text = render_prompt(
                             entry,
                             source=source,
@@ -262,6 +267,7 @@ class TerrariumOutputWiringResolver:
                                         "turn_index": turn_index,
                                     },
                                     "prompt_override": prompt_text,
+                                    "stackable": entry.stackable,
                                 },
                                 source_creature_id=source,
                                 source_graph_id=source_graph_id,
@@ -290,7 +296,9 @@ class TerrariumOutputWiringResolver:
                 )
                 continue
 
-            delivered_content = content if entry.with_content else ""
+            delivered_content = (
+                project_content(entry, content) if entry.with_content else ""
+            )
             prompt_text = render_prompt(
                 entry,
                 source=source,
@@ -307,6 +315,7 @@ class TerrariumOutputWiringResolver:
                 source_event_type=source_event_type,
                 turn_index=turn_index,
                 prompt_override=prompt_text,
+                stackable=entry.stackable,
             )
             # Runs before the delivery task so the visual cue lands first.
             notify_inbound_delivery(

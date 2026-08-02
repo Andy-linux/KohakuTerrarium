@@ -24,6 +24,8 @@ class OutputWirePayload(BaseModel):
     prompt: str | None = None
     prompt_format: str = "simple"
     allow_self_trigger: bool = False
+    max_content_chars: int | None = None
+    stackable: bool = True
 
     def as_entry(self) -> dict[str, Any]:
         return {
@@ -32,6 +34,8 @@ class OutputWirePayload(BaseModel):
             "prompt": self.prompt,
             "prompt_format": self.prompt_format,
             "allow_self_trigger": self.allow_self_trigger,
+            "max_content_chars": self.max_content_chars,
+            "stackable": self.stackable,
         }
 
 

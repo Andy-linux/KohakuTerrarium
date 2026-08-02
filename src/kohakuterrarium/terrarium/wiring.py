@@ -100,6 +100,8 @@ def output_edge_id(entry: OutputWiringEntry) -> str:
             "content" if entry.with_content else "ping",
             entry.prompt_format,
             "self" if entry.allow_self_trigger else "noself",
+            f"max{entry.max_content_chars or 'all'}",
+            "stack" if entry.stackable else "turn",
             _short_hash(entry.prompt or ""),
         )
     )
@@ -113,6 +115,8 @@ def output_edge_to_dict(entry: OutputWiringEntry) -> dict[str, Any]:
         "prompt": entry.prompt,
         "prompt_format": entry.prompt_format,
         "allow_self_trigger": entry.allow_self_trigger,
+        "max_content_chars": entry.max_content_chars,
+        "stackable": entry.stackable,
     }
 
 

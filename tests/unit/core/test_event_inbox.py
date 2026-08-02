@@ -58,6 +58,19 @@ class TestDrain:
         assert [e.event.content for e in foldable] == ["ff1"]
         assert len(inbox) == 2
 
+    async def test_drain_stackable_prefix_includes_awaiting_envelope(self):
+        inbox = EventInbox()
+        loop = asyncio.get_running_loop()
+        inbox.put(_env("ff1"))
+        inbox.put(_env("awaiting", future=loop.create_future()))
+        inbox.put(_env("stop", stackable=False))
+        inbox.put(_env("later"))
+
+        claimed = inbox.drain_stackable_prefix()
+
+        assert [e.event.content for e in claimed] == ["ff1", "awaiting"]
+        assert [e.event.content for e in inbox._dq] == ["stop", "later"]
+
 
 class TestWakeup:
     async def test_wait_returns_immediately_when_non_empty(self):

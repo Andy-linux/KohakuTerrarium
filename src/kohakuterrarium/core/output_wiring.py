@@ -36,6 +36,8 @@ class OutputWiringEntry:
     prompt: str | None = None
     prompt_format: str = PROMPT_FORMAT_SIMPLE
     allow_self_trigger: bool = False
+    max_content_chars: int | None = None
+    stackable: bool = True
 
     def __post_init__(self) -> None:
         if not self.to or not isinstance(self.to, str):
@@ -47,6 +49,15 @@ class OutputWiringEntry:
                 f"OutputWiringEntry.prompt_format must be "
                 f"'{PROMPT_FORMAT_SIMPLE}' or '{PROMPT_FORMAT_JINJA}', "
                 f"got {self.prompt_format!r}"
+            )
+        if self.max_content_chars is not None and (
+            isinstance(self.max_content_chars, bool)
+            or not isinstance(self.max_content_chars, int)
+            or self.max_content_chars <= 0
+        ):
+            raise ValueError(
+                "OutputWiringEntry.max_content_chars must be a positive integer "
+                f"or None, got {self.max_content_chars!r}"
             )
 
 
@@ -66,6 +77,8 @@ def parse_wiring_entry(raw: Any) -> OutputWiringEntry:
         prompt=raw.get("prompt"),
         prompt_format=raw.get("prompt_format", PROMPT_FORMAT_SIMPLE),
         allow_self_trigger=bool(raw.get("allow_self_trigger", False)),
+        max_content_chars=raw.get("max_content_chars"),
+        stackable=bool(raw.get("stackable", True)),
     )
 
 
@@ -76,6 +89,42 @@ def parse_wiring_list(raw: Any) -> list[OutputWiringEntry]:
     if not isinstance(raw, list):
         raise ValueError(f"output_wiring must be a list, got {type(raw).__name__}")
     return [parse_wiring_entry(x) for x in raw]
+
+
+def project_content(entry: OutputWiringEntry, content: str) -> str:
+    """Apply the entry's deterministic head/tail content projection.
+
+    The returned string never exceeds ``max_content_chars``. Normal-sized
+    limits reserve roughly three quarters of the payload budget for the head
+    and one quarter for the tail, with the exact omitted source-character count
+    in between. Extremely small limits use a compact ellipsis because a full
+    annotation cannot fit.
+    """
+    limit = entry.max_content_chars
+    if limit is None or len(content) <= limit:
+        return content
+
+    # Determine the marker and content budget together: the marker length may
+    # change when the omitted count crosses a decimal-width boundary.
+    omitted = len(content)
+    for _ in range(8):
+        marker = f"\n… [output-wire omitted {omitted} chars] …\n"
+        available = limit - len(marker)
+        if available <= 0:
+            return ("..." if limit >= 3 else "…" * limit)[:limit]
+        next_omitted = len(content) - available
+        if next_omitted == omitted:
+            break
+        omitted = next_omitted
+
+    marker = f"\n… [output-wire omitted {omitted} chars] …\n"
+    available = limit - len(marker)
+    if available <= 0:  # pragma: no cover - guarded by the loop above
+        return ("..." if limit >= 3 else "…" * limit)[:limit]
+    head_chars = (available * 3 + 3) // 4
+    tail_chars = available - head_chars
+    tail = content[-tail_chars:] if tail_chars else ""
+    return content[:head_chars] + marker + tail
 
 
 def render_prompt(

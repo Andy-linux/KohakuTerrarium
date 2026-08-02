@@ -5480,6 +5480,23 @@ class TestAttachSessionStoreCompactCountBadValue:
 
 
 class TestMidTurnBatchDrain:
+    async def test_drain_stops_before_nonstackable_boundary(self, make_agent):
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent()
+        first = TriggerEvent(type="user_input", content="fold me")
+        standalone = TriggerEvent(
+            type="creature_output", content="own turn", stackable=False
+        )
+        later = TriggerEvent(type="user_input", content="later")
+        for event in (first, standalone, later):
+            agent._event_inbox.put(EventEnvelope(event))
+
+        drained = await agent._drain_mid_turn_pending_inputs(agent.controller)
+
+        assert drained == 1
+        assert [env.event for env in agent._event_inbox._dq] == [standalone, later]
+
     async def test_all_event_types_buffer_while_lock_held(self, make_agent):
         # Every stackable event type folds onto the inbox instead of
         # blocking on the mutex — a mutex-blocked event would run its own

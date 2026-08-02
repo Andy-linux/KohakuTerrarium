@@ -5,7 +5,11 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 
 
-from kohakuterrarium.core.output_wiring import ROOT_TARGET, OutputWiringEntry
+from kohakuterrarium.core.output_wiring import (
+    ROOT_TARGET,
+    OutputWiringEntry,
+    project_content,
+)
 from kohakuterrarium.terrarium.output_wiring import (
     TerrariumOutputWiringResolver,
     _log_task_error,
@@ -211,6 +215,51 @@ class TestEmit:
 
         assert forwarder.payload["event"]["context"]["target"] == "remote-target"
 
+    async def test_remote_event_applies_projection_and_nonstackable_flag(self):
+        forwarded = asyncio.Event()
+
+        class _Forwarder:
+            payload = None
+
+            def peer_for_target(self, target, *, graph_id):
+                return "_host"
+
+            async def forward_event(self, **kwargs):
+                self.payload = kwargs
+                forwarded.set()
+                return True
+
+        source = _FakeCreature("source", creature_id="source", graph_id="g")
+        topology = TopologyState(
+            graphs={"g": GraphTopology(graph_id="g", creature_ids={"source"})},
+            creature_to_graph={"source": "g"},
+        )
+        forwarder = _Forwarder()
+        engine = SimpleNamespace(
+            _creatures={"source": source},
+            _topology=topology,
+            _output_wire_adapter=forwarder,
+        )
+        resolver = TerrariumOutputWiringResolver(engine._creatures, engine=engine)
+        content = "head-" + ("x" * 100) + "-tail"
+        entry = OutputWiringEntry(
+            to="remote-target", max_content_chars=64, stackable=False
+        )
+
+        await resolver.emit(
+            source="source",
+            content=content,
+            source_event_type="turn_end",
+            turn_index=7,
+            entries=[entry],
+        )
+        await asyncio.wait_for(forwarded.wait(), timeout=1)
+
+        event = forwarder.payload["event"]
+        assert event["content"] == project_content(entry, content)
+        assert event["stackable"] is False
+        assert event["content"] in event["prompt_override"]
+
     async def test_unknown_target_skipped(self):
         r = TerrariumOutputWiringResolver({})
         await r.emit(
@@ -313,6 +362,26 @@ class TestEmit:
         # with_content=True → the source's text reaches the receiver.
         assert len(bob.agent.events) == 1
         assert bob.agent.events[0].content == "real payload"
+
+    async def test_local_event_applies_projection_and_nonstackable_flag(self):
+        bob = _FakeCreature("bob")
+        resolver = TerrariumOutputWiringResolver({"bob": bob})
+        content = "head-" + ("x" * 100) + "-tail"
+        entry = OutputWiringEntry(to="bob", max_content_chars=64, stackable=False)
+
+        await resolver.emit(
+            source="alice",
+            content=content,
+            source_event_type="text",
+            turn_index=1,
+            entries=[entry],
+        )
+        await asyncio.sleep(0.05)
+
+        event = bob.agent.events[0]
+        assert event.content == project_content(entry, content)
+        assert event.stackable is False
+        assert event.content in event.prompt_override
 
     async def test_notifies_activity_on_receiver(self):
         bob = _FakeCreature("bob")

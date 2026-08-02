@@ -239,6 +239,12 @@ class TestCreateCreatureOutputEvent:
         )
         assert e.prompt_override == "custom"
 
+    def test_nonstackable_delivery_propagated(self):
+        e = create_creature_output_event(
+            source="a", target="b", content="x", stackable=False
+        )
+        assert e.stackable is False
+
     def test_source_event_type_and_turn_recorded(self):
         e = create_creature_output_event(
             source="a",

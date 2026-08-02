@@ -47,6 +47,8 @@ class GroupWireTool(BaseTool):
                     "enum": ["simple", "jinja"],
                 },
                 "allow_self_trigger": {"type": "boolean"},
+                "max_content_chars": {"type": "integer", "minimum": 1},
+                "stackable": {"type": "boolean"},
                 "edge_id": {"type": "string"},
             },
             "required": ["action"],
@@ -81,6 +83,10 @@ class GroupWireTool(BaseTool):
                 target["prompt_format"] = args["prompt_format"]
             if args.get("allow_self_trigger") is not None:
                 target["allow_self_trigger"] = bool(args["allow_self_trigger"])
+            if args.get("max_content_chars") is not None:
+                target["max_content_chars"] = args["max_content_chars"]
+            if args.get("stackable") is not None:
+                target["stackable"] = bool(args["stackable"])
             try:
                 edge_id = await gctx.engine.wire_output(
                     from_creature.creature_id, target

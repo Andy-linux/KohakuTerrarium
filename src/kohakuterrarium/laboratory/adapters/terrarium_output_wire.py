@@ -233,6 +233,7 @@ def _event_from_dict(data: dict[str, Any]) -> TriggerEvent:
         content=str(data.get("content", "")),
         context=dict(data.get("context", data.get("metadata", {}))),
         prompt_override=data.get("prompt_override"),
+        stackable=bool(data.get("stackable", True)),
     )
 
 

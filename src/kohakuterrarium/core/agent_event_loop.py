@@ -171,7 +171,11 @@ class AgentEventLoopMixin:
             interrupted=interrupted,
         )
         if handoff and self._running:
-            await self._run_turn_for_batch(handoff)
+            for next_run in segment_stackable(handoff):
+                if not self._running:
+                    self._reject_run(next_run, status="rejected")
+                    continue
+                await self._run_turn_for_batch(next_run)
 
     def _resolve_run(
         self, run: list[EventEnvelope], *, status: str, interrupted: bool = False

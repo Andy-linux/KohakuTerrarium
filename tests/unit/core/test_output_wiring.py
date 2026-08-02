@@ -15,6 +15,7 @@ from kohakuterrarium.core.output_wiring import (
     _EmissionContext,
     parse_wiring_entry,
     parse_wiring_list,
+    project_content,
     render_prompt,
     wiring_targets,
 )
@@ -30,6 +31,8 @@ class TestOutputWiringEntry:
         assert e.prompt is None
         assert e.prompt_format == PROMPT_FORMAT_SIMPLE
         assert e.allow_self_trigger is False
+        assert e.max_content_chars is None
+        assert e.stackable is True
 
     def test_empty_to_raises(self):
         with pytest.raises(ValueError, match="non-empty string"):
@@ -51,6 +54,11 @@ class TestOutputWiringEntry:
         e = OutputWiringEntry(to=ROOT_TARGET)
         assert e.to == "root"
 
+    @pytest.mark.parametrize("value", [0, -1, True, 1.5, "100"])
+    def test_invalid_max_content_chars_raises(self, value):
+        with pytest.raises(ValueError, match="max_content_chars"):
+            OutputWiringEntry(to="x", max_content_chars=value)
+
 
 # ── parse_wiring_entry / parse_wiring_list ───────────────────────────
 
@@ -68,6 +76,8 @@ class TestParseWiringEntry:
                 "prompt": "hello {source}",
                 "prompt_format": "jinja",
                 "allow_self_trigger": True,
+                "max_content_chars": 6000,
+                "stackable": False,
             }
         )
         assert e.to == "bob"
@@ -75,6 +85,8 @@ class TestParseWiringEntry:
         assert e.prompt == "hello {source}"
         assert e.prompt_format == "jinja"
         assert e.allow_self_trigger is True
+        assert e.max_content_chars == 6000
+        assert e.stackable is False
 
     def test_missing_to_field_raises(self):
         with pytest.raises(ValueError, match="missing required 'to' field"):
@@ -172,6 +184,32 @@ class TestRenderPromptJinja:
         )
         out = render_prompt(e, **_kw())
         assert out == "Hello alice!"
+
+
+class TestProjectContent:
+    def test_short_content_is_unchanged(self):
+        entry = OutputWiringEntry(to="bob", max_content_chars=20)
+        assert project_content(entry, "hello") == "hello"
+
+    def test_long_content_keeps_head_tail_and_reports_exact_omission(self):
+        content = "HEAD-" + ("x" * 200) + "-TAIL"
+        entry = OutputWiringEntry(to="bob", max_content_chars=80)
+
+        projected = project_content(entry, content)
+
+        assert len(projected) <= 80
+        assert projected.startswith("HEAD-")
+        assert projected.endswith("-TAIL")
+        assert "output-wire omitted" in projected
+        kept = len(projected) - len(
+            projected[projected.index("\n… [") : projected.rindex("…\n") + 2]
+        )
+        assert f"omitted {len(content) - kept} chars" in projected
+        assert projected == project_content(entry, content)
+
+    def test_tiny_limit_remains_bounded(self):
+        entry = OutputWiringEntry(to="bob", max_content_chars=3)
+        assert len(project_content(entry, "abcdef")) == 3
 
 
 # ── wiring_targets ───────────────────────────────────────────────────

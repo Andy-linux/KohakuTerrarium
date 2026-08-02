@@ -122,6 +122,21 @@ class TestOutputEdgeId:
         b = OutputWiringEntry(to="bob")
         assert output_edge_id(a) != output_edge_id(b)
 
+    def test_projection_and_batching_are_part_of_identity(self):
+        base = OutputWiringEntry(to="alice")
+        capped = OutputWiringEntry(to="alice", max_content_chars=6000)
+        standalone = OutputWiringEntry(to="alice", stackable=False)
+        assert (
+            len(
+                {
+                    output_edge_id(base),
+                    output_edge_id(capped),
+                    output_edge_id(standalone),
+                }
+            )
+            == 3
+        )
+
 
 class TestOutputEdgeToDict:
     def test_basic(self):
@@ -130,6 +145,8 @@ class TestOutputEdgeToDict:
         assert d["to"] == "alice"
         assert d["prompt"] == "hello"
         assert d["with_content"] is False
+        assert d["max_content_chars"] is None
+        assert d["stackable"] is True
         assert d["id"].startswith("wire_")
 
 

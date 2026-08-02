@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 from kohakuterrarium.laboratory._internal.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium_output_wire import (
     TerrariumOutputWireAdapter,
+    _event_from_dict,
 )
 
 
@@ -76,6 +77,13 @@ class TestLifecycle:
         adapter.detach()
         assert engine._output_wire_adapter is None
         assert "terrarium.output_wire" not in messenger.handlers
+
+
+def test_event_from_dict_preserves_nonstackable_flag():
+    event = _event_from_dict(
+        {"type": "creature_output", "content": "x", "stackable": False}
+    )
+    assert event.stackable is False
 
 
 class TestGraphScopedCache:

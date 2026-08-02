@@ -379,6 +379,8 @@ class TestGroupWire:
                 "prompt": "say hi",
                 "prompt_format": "jinja",
                 "allow_self_trigger": True,
+                "max_content_chars": 6000,
+                "stackable": False,
             }
         )
         body = _parse(r)
@@ -386,6 +388,8 @@ class TestGroupWire:
         assert body["to"] == "t"
         wire_target = gctx.engine.wire_output.await_args.args[1]
         assert wire_target["to"] == "t"
+        assert wire_target["max_content_chars"] == 6000
+        assert wire_target["stackable"] is False
 
     async def test_add_cross_graph_is_rejected(self, monkeypatch):
         gctx = _gctx()

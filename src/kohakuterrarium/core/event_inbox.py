@@ -86,6 +86,17 @@ class EventInbox:
             out.append(self._dq.popleft())
         return out
 
+    def drain_stackable_prefix(self) -> list[EventEnvelope]:
+        """Claim the leading stackable envelopes, including awaited ones.
+
+        Mid-turn injection historically absorbs awaited inputs into the active
+        turn. A non-stackable event is the only FIFO boundary for that path.
+        """
+        out: list[EventEnvelope] = []
+        while self._dq and self._dq[0].event.stackable:
+            out.append(self._dq.popleft())
+        return out
+
     async def wait_nonempty(self) -> None:
         """Park until enqueueing wakes the consumer.
 

@@ -631,6 +631,15 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "boolean",
                 "description": "Allow source==target self-trigger (default false).",
             },
+            "max_content_chars": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Optional maximum delivered content length.",
+            },
+            "stackable": {
+                "type": "boolean",
+                "description": "Whether delivery may fold into another turn (default true).",
+            },
             "edge_id": {
                 "type": "string",
                 "description": "Edge id (action='remove' only).",

@@ -245,9 +245,17 @@ class TestSinks:
 
 class TestPayloadShape:
     def test_as_entry(self):
-        p = wiring_mod.OutputWirePayload(to="bob", with_content=False, prompt="hi")
+        p = wiring_mod.OutputWirePayload(
+            to="bob",
+            with_content=False,
+            prompt="hi",
+            max_content_chars=6000,
+            stackable=False,
+        )
         entry = p.as_entry()
         assert entry["to"] == "bob"
         assert entry["with_content"] is False
         assert entry["prompt"] == "hi"
         assert entry["prompt_format"] == "simple"
+        assert entry["max_content_chars"] == 6000
+        assert entry["stackable"] is False

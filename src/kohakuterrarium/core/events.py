@@ -132,6 +132,7 @@ def create_creature_output_event(
     source_event_type: str = "",
     turn_index: int = 0,
     prompt_override: str | None = None,
+    stackable: bool = True,
 ) -> TriggerEvent:
     """Create a turn-end event for output-wiring delivery.
 
@@ -149,7 +150,7 @@ def create_creature_output_event(
             "turn_index": turn_index,
         },
         prompt_override=prompt_override,
-        stackable=True,
+        stackable=stackable,
     )
 
 
