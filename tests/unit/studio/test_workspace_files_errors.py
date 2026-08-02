@@ -51,6 +51,21 @@ class TestListBrowseRootsPlatform:
         finally:
             monkeypatch.setattr(Path, "exists", original_exists)
 
+    def test_windows_unavailable_network_drive_is_skipped(self, monkeypatch):
+        monkeypatch.setattr(wf.sys, "platform", "win32")
+
+        def _exists(self):
+            drive = str(self).rstrip("/\\").upper()
+            if drive == "Z:":
+                raise OSError(64, "network name is unavailable")
+            return drive == "C:"
+
+        monkeypatch.setattr(Path, "exists", _exists)
+
+        out = wf._list_browse_roots()
+
+        assert [str(path).rstrip("/\\").upper() for path in out] == ["C:"]
+
 
 # ── _has_visible_children error ─────────────────────────────
 

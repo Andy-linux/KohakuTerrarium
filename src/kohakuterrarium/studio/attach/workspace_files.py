@@ -83,8 +83,13 @@ def _list_browse_roots() -> list[Path]:
         roots = []
         for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             drive = Path(f"{letter}:/")
-            if drive.exists():
-                roots.append(drive)
+            try:
+                if drive.exists():
+                    roots.append(drive)
+            except OSError:
+                # Disconnected mapped/network drives can raise WinError 53/64
+                # from ``stat`` instead of behaving like missing paths.
+                continue
         return roots
 
     return [Path("/")]
