@@ -50,3 +50,16 @@ A real-profile build of the four-role research recipe produced the intended
 boundary: Reviewer, Mentor and Researcher have only their declared tools, zero
 skills and zero enabled plugins; General retains the official full tool, skill
 and plugin surfaces. No model request was made during this build preflight.
+
+## Final regression before deployment
+
+The feature branch passes 13,752 backend tests with 14 skips: 13,504 unit,
+169 integration and 79 effective end-to-end tests. The official baseline's
+known `tests/e2e/test_multinode_journey.py` environment failures remain
+explicitly excluded. The focused feature set separately passes 783 tests, and
+the local recipe package passes all 12 contract/runtime tests.
+
+The frontend passes 951 tests across 94 files, ESLint exits successfully and
+the production build completes. Existing CRLF/prettier and Vite chunk warnings
+remain non-fatal. Repository-wide Ruff checks and Black checks for all changed
+Python files pass.

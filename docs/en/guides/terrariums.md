@@ -249,6 +249,8 @@ The full entry shape is in [the output wiring section of the configuration refer
 - **`to: root`** is a magic-string target that resolves to the privileged node designated by the recipe's `root:` keyword. Useful for lifecycle pings; root sees the event even when it wouldn't be listening to a channel.
 - **`with_content: false`** delivers the event with empty `content`, a metadata-only "turn-end happened" signal.
 - **`prompt` / `prompt_format`** customise the receiver-side prompt-override text.
+- **`max_content_chars`** bounds the delivered payload with deterministic head/tail retention.
+- **`stackable: false`** gives every delivery its own receiver turn, even when events arrive together or mid-turn.
 
 ### When to wire vs. when to channel
 

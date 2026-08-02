@@ -353,6 +353,8 @@ Entry fields:
 | `with_content` | bool | `true` | If `false`, the event carries an empty `content` (metadata-only ping). |
 | `prompt` | str \| null | `null` | Template for the receiver's prompt override. When unset, a default template is used depending on `with_content`. |
 | `prompt_format` | `simple` \| `jinja` | `"simple"` | `simple` uses `str.format_map`; `jinja` uses the `prompt.template` renderer for conditionals / filters. |
+| `max_content_chars` | int \| null | `null` | Maximum delivered content length. Oversized content keeps a deterministic head and tail plus an exact omitted-character marker. |
+| `stackable` | bool | `true` | Whether the event may share a receiver turn with adjacent stackable events. Set `false` when every source completion must produce its own receiver turn. |
 
 Available template variables (both formats): `source`, `target`,
 `content`, `turn_index`, `source_event_type`, `with_content`.
@@ -368,6 +370,9 @@ output_wiring:
   - to: critic
     prompt: "{{ source | upper }}: {{ content }}"
     prompt_format: jinja
+  - to: mentor
+    max_content_chars: 6000
+    stackable: false                         # one independent mentor turn
 ```
 
 Notes:
@@ -378,6 +383,9 @@ Notes:
   no-op resolver that logs once).
 - Unknown / stopped targets are logged and skipped; they never raise
   into the source creature's turn-finalisation.
+- `stackable: false` remains a turn boundary during initial batching,
+  interrupted handoff and mid-turn delivery; it is not folded into a
+  neighbouring turn.
 - The source's `_finalize_processing` runs to completion immediately;
   each target's `_process_event` runs in its own `asyncio.Task` so a
   slow receiver doesn't block the source.

@@ -243,6 +243,8 @@ Creature 在 config 宣告自己回合结束的输出要送去哪。每个回合
 - **`to: root`** 是魔术字符串目标，解析为配方 `root:` 关键字指定的特权节点。做 lifecycle ping 很好用；即使 root 没在 listen 任何频道，也能看到这个事件。
 - **`with_content: false`** 送过去的事件 `content` 是空的，纯粹是「回合结束了」的 metadata 讯号。
 - **`prompt` / `prompt_format`** 客制接收端的 prompt-override 文字。
+- **`max_content_chars`** 以确定性的头尾保留方式限制投递负载。
+- **`stackable: false`** 让每次投递都独占接收端回合，即使多个事件同时或在 mid-turn 到达也不会合并。
 
 ### 什么时候接线、什么时候用频道
 

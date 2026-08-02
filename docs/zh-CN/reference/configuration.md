@@ -280,6 +280,8 @@ subagents:
 | `with_content` | bool | `true` | 设 `false` 时，事件 `content` 为空 (只是 metadata ping)。 |
 | `prompt` | str \| null | `null` | 接收端 prompt override 的模板。没设时依 `with_content` 用默认模板。 |
 | `prompt_format` | `simple` \| `jinja` | `"simple"` | `simple` 用 `str.format_map`；`jinja` 用 `prompt.template` 渲染 (支持条件式 / filter)。 |
+| `max_content_chars` | int \| null | `null` | 投递内容的最大字符数。超长内容会确定性地保留头尾，并插入精确的省略字符数标记。 |
+| `stackable` | bool | `true` | 事件是否可以与相邻的可合并事件共享接收端回合。每次源端完成都必须产生独立接收回合时设为 `false`。 |
 
 模板变数 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
@@ -294,12 +296,16 @@ output_wiring:
   - to: critic
     prompt: "{{ source | upper }}: {{ content }}"
     prompt_format: jinja
+  - to: mentor
+    max_content_chars: 6000
+    stackable: false                         # Mentor 独立响应一回合
 ```
 
 注意：
 
 - 只有Creature跑在Terrarium里时才有意义。独立Creature设了 `output_wiring` 也不会发出任何东西 (resolver 是Terrarium runtime 挂上去的；独立代理拿到的是 空操作 resolver，只会 log 一次)。
 - 未知 / 停掉的目标会被记录日志后跳过；不会向源 Creature 的 turn finalisation 抛出异常。
+- `stackable: false` 在初始批处理、中断后的 handoff 和 mid-turn 投递中都会保持回合边界，不会被折叠进相邻回合。
 - 源头的 `_finalize_processing` 会立刻跑完：每个目标的 `_process_event` 各自在自己的 `asyncio.Task` 里跑，不会因为某个接收者慢就把源头卡住。
 
 ### 终止
