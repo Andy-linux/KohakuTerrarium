@@ -30,7 +30,7 @@ creatures/my-agent/
   memory/                # 可选的文字 / Markdown 记忆文件 (惯例)
 ```
 
-查找顺序为：`config.yaml` → `config.yml` → `config.json` → `config.toml`。环境变量插值（`${VAR}` 或 `${VAR:default}`）可在 YAML 任意位置使用。子目录名称只是惯例：loader 依代理目录解析 `module:` 路径，不会自动扫描 `tools/` 或 `subagents/`。
+查找顺序为：`config.yaml` → `config.yml` → `config.json` → `config.toml`。环境变量插值（`${VAR}`、`${VAR:default}`，或必填的 `${VAR:?说明}`）可在 YAML 任意位置使用；必填变量未设置或为空时会立即报错。子目录名称只是惯例：loader 依代理目录解析 `module:` 路径，不会自动扫描 `tools/` 或 `subagents/`。
 
 ### 最小设置
 

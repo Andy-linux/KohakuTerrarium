@@ -6,6 +6,8 @@ lookup is live (re-running after the environment changes picks up the
 new value — there is no import-time snapshot).
 """
 
+import pytest
+
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 
 
@@ -29,6 +31,19 @@ class TestScalarExpansion:
     def test_empty_default_collapses(self, monkeypatch):
         monkeypatch.delenv("KT_MISSING", raising=False)
         assert interpolate_env_vars("${KT_MISSING:}") == ""
+
+    def test_required_var_expands_when_nonempty(self, monkeypatch):
+        monkeypatch.setenv("KT_REQUIRED", "profile-a")
+        assert interpolate_env_vars("${KT_REQUIRED:?profile required}") == "profile-a"
+
+    @pytest.mark.parametrize("value", [None, ""])
+    def test_required_var_rejects_missing_or_empty(self, monkeypatch, value):
+        if value is None:
+            monkeypatch.delenv("KT_REQUIRED", raising=False)
+        else:
+            monkeypatch.setenv("KT_REQUIRED", value)
+        with pytest.raises(ValueError, match="KT_REQUIRED.*profile required"):
+            interpolate_env_vars("${KT_REQUIRED:?profile required}")
 
     def test_multiple_vars_in_one_string(self, monkeypatch):
         monkeypatch.setenv("KT_A", "1")

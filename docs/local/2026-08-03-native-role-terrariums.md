@@ -21,3 +21,11 @@ stackable for backward compatibility.
 
 Next milestones: create and test the local `lin-terrariums` package, install it
 editable, then rebuild and verify the native daemon.
+
+## Required profile slots
+
+Configuration interpolation now accepts `${VAR:?message}`. Unlike the legacy
+`${VAR}` form, an unset or empty value raises before profile fallback can occur.
+The role recipes can therefore require four explicit profile selectors while
+still allowing each selector to include its own model variation/reasoning level.
+The interpolation and config/profile regression set passes 175 tests.

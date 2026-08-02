@@ -30,7 +30,7 @@ creatures/my-agent/
   memory/                # optional text/markdown memory files (by convention)
 ```
 
-Lookup order: `config.yaml` → `config.yml` → `config.json` → `config.toml`. Env-var interpolation (`${VAR}` or `${VAR:default}`) works anywhere in the YAML. Subfolder names are a convention: the loader resolves `module:` paths relative to the agent folder but does not auto-scan `tools/` or `subagents/`.
+Lookup order: `config.yaml` → `config.yml` → `config.json` → `config.toml`. Env-var interpolation (`${VAR}`, `${VAR:default}`, or required `${VAR:?message}`) works anywhere in the YAML; a missing or empty required variable fails immediately. Subfolder names are a convention: the loader resolves `module:` paths relative to the agent folder but does not auto-scan `tools/` or `subagents/`.
 
 ### Minimal config
 
