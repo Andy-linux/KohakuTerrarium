@@ -32,14 +32,26 @@ async def install_drive_runtime(agent: Any, runtime: Any) -> None:
     add_tool = getattr(agent, "add_tool", None)
     if not callable(add_tool):
         return
+    disabled = set(
+        getattr(getattr(agent, "config", None), "disable_engine_tools", ()) or ()
+    )
+    installed_any = False
     snapshot = runtime.snapshot
     for tool in build_self_service_tools():
+        if tool.tool_name in disabled:
+            continue
         add_tool(tool)
+        installed_any = True
     # Privilege is inferred from trusted graph tooling already installed on the
     # agent, not from caller-supplied state.
     if _agent_is_privileged(agent):
         for tool in build_group_drive_tools():
+            if tool.tool_name in disabled:
+                continue
             add_tool(tool)
+            installed_any = True
+    if not installed_any:
+        return
     await _install_prompt_plugin(agent, snapshot)
 
 

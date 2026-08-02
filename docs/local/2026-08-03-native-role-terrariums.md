@@ -37,3 +37,16 @@ does not remove an explicitly configured tool. This lets bounded specialist
 roles omit `group_send` and `send_channel`, preventing manual duplicate result
 delivery while General keeps the full privileged surface. Configuration,
 registration and recipe regressions pass 140 tests.
+
+## Specialist runtime isolation
+
+The same engine opt-out now covers procedural-skill discovery and Drive tool
+and prompt injection. `disable_engine_plugins` also lets a recipe reject a
+host-default plugin such as Terrarium's `goal` without disabling the plugin
+system globally. Ninety-nine focused bootstrap, config, Drive and creature-host
+tests pass.
+
+A real-profile build of the four-role research recipe produced the intended
+boundary: Reviewer, Mentor and Researcher have only their declared tools, zero
+skills and zero enabled plugins; General retains the official full tool, skill
+and plugin surfaces. No model request was made during this build preflight.

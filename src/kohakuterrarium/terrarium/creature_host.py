@@ -641,7 +641,8 @@ CreatureBuildInput = AgentConfig | CreatureConfig | str | Path
 def _with_terrarium_plugin_defaults(config: AgentConfig) -> AgentConfig:
     """Enable Terrarium-wide plugin defaults without importing implementations."""
     defaults = list(config.default_plugins)
-    if "goal" not in defaults:
+    disabled = set(config.disable_engine_plugins or ())
+    if "goal" not in defaults and "goal" not in disabled:
         defaults.append("goal")
     config.default_plugins = defaults
     return config

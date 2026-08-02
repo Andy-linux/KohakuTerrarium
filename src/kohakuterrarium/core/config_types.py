@@ -174,6 +174,10 @@ class AgentConfig:
     # ``tools`` remains available.
     disable_engine_tools: list[str] = field(default_factory=list)
 
+    # Opt out of plugins that a hosting engine enables independently of the
+    # creature's inherited/configured ``plugins`` lists.
+    disable_engine_plugins: list[str] = field(default_factory=list)
+
     compact: dict[str, Any] | None = None
 
     startup_trigger: dict[str, Any] | None = None

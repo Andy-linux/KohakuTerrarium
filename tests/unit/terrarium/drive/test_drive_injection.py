@@ -110,6 +110,21 @@ async def test_install_is_idempotent(tmp_path):
         await agent.stop()
 
 
+async def test_disabled_drive_tools_skip_tools_and_prompt_plugin(tmp_path):
+    config = _cfg(tmp_path, name="drive-disabled")
+    config.disable_engine_tools = [*SELF_SERVICE_TOOL_NAMES, "group_drive"]
+    agent = await kt.Agent.build(config, llm=ScriptedLLM(["x"]))
+    await agent.start()
+    try:
+        rt = _FakeRuntime(EnabledRegistrySnapshot.build([GenericDriveRegistration()]))
+        await install_drive_runtime(agent, rt)
+        assert not set(SELF_SERVICE_TOOL_NAMES) & set(agent.registry.list_tools())
+        assert agent.plugins.get_plugin("drive_runtime") is None
+        assert "## Drive runtime" not in agent.get_system_prompt()
+    finally:
+        await agent.stop()
+
+
 async def test_refresh_swaps_snapshot_prose(tmp_path):
     agent = await _agent(tmp_path)
     try:

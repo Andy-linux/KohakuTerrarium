@@ -384,6 +384,18 @@ class TestEnsureSkillToolRegistered:
         # Already present → not replaced.
         assert registry.get_tool("skill") is first
 
+    def test_skips_skill_tool_when_engine_tool_is_disabled(self):
+        registry = Registry()
+        executor = Executor()
+        fake = SimpleNamespace(
+            config=AgentConfig(name="a", disable_engine_tools=["skill"]),
+            registry=registry,
+            executor=executor,
+        )
+        AgentInitMixin._ensure_skill_tool_registered(fake)
+        assert registry.get_tool("skill") is None
+        assert executor.get_tool("skill") is None
+
 
 # ── _init_skills ────────────────────────────────────────────────
 
@@ -427,6 +439,28 @@ class TestInitSkills:
         AgentInitMixin._init_skills(fake)
         # Discovery failure is swallowed — registry still exists, just empty.
         assert len(fake.skills) == 0
+
+    def test_disabled_skill_tool_skips_discovery(self, tmp_path, monkeypatch):
+        from kohakuterrarium.bootstrap import agent_init as ai_mod
+
+        def unexpected(**kwargs):
+            raise AssertionError("skill discovery must remain disabled")
+
+        monkeypatch.setattr(ai_mod, "discover_skills", unexpected)
+        session = Session(key="skills-disabled")
+        executor = Executor()
+        executor._working_dir = tmp_path
+        fake = SimpleNamespace(
+            config=AgentConfig(name="a", disable_engine_tools=["skill"]),
+            executor=executor,
+            session=session,
+            scratchpad=session.scratchpad,
+        )
+
+        AgentInitMixin._init_skills(fake)
+
+        assert len(fake.skills) == 0
+        assert session.extra["skills_registry"] is fake.skills
 
 
 # ── _init_triggers ──────────────────────────────────────────────

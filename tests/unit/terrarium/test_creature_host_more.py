@@ -42,6 +42,13 @@ class TestSafeCreatureId:
 
 
 class TestBuildCreatureDispatch:
+    def test_terrarium_default_plugin_can_be_disabled(self):
+        from kohakuterrarium.core.config_types import AgentConfig
+
+        config = AgentConfig(name="observer", disable_engine_plugins=["goal"])
+        result = ch_mod._with_terrarium_plugin_defaults(config)
+        assert "goal" not in result.default_plugins
+
     def test_unsupported_type_raises(self):
         with pytest.raises(TypeError, match="unsupported config type"):
             build_creature(42)  # type: ignore[arg-type]

@@ -394,6 +394,11 @@ class AgentInitMixin:
 
     def _ensure_skill_tool_registered(self) -> None:
         """Expose procedural skills through the normal tool registry."""
+        disabled = set(
+            getattr(getattr(self, "config", None), "disable_engine_tools", ()) or ()
+        )
+        if "skill" in disabled:
+            return
         if self.registry.get_tool("skill") is not None:
             return
         tool = get_builtin_tool("skill")
@@ -505,6 +510,16 @@ class AgentInitMixin:
         scratchpad = getattr(self, "scratchpad", None)
         self.skills = SkillRegistry(scratchpad=scratchpad)
         self.skill_path_scanner = SkillPathScanner()
+
+        disabled = set(
+            getattr(getattr(self, "config", None), "disable_engine_tools", ()) or ()
+        )
+        if "skill" in disabled:
+            session = getattr(self, "session", None)
+            if session is not None:
+                session.extra["skills_registry"] = self.skills
+            logger.info("Skills disabled by creature configuration")
+            return
 
         cwd = Path(self.executor._working_dir) if self.executor else Path.cwd()
         agent_path = getattr(self.config, "agent_path", None)

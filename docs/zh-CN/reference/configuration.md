@@ -55,7 +55,8 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要所配置的 LLM provider 支持结构化 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#Creature-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
-| `disable_engine_tools` | list[str] | `[]` | 否 | 禁止 Terrarium 引擎自动注入指定工具（例如 `group_send`、`send_channel`）；显式列在 `tools` 中的同名工具不受影响。 |
+| `disable_engine_tools` | list[str] | `[]` | 否 | 禁止引擎自动注入指定工具（例如 `group_send`、`send_channel`、`skill` 或 Drive 工具）；显式列在 `tools` 中的同名工具不受影响。禁用 `skill` 同时跳过过程技能发现；禁用全部 Drive 工具时不挂 Drive 提示插件。 |
+| `disable_engine_plugins` | list[str] | `[]` | 否 | 禁止宿主引擎独立于 Creature `plugins` 配置所启用的指定默认插件（例如 Terrarium 的 `goal`）。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成 **替换** 而非合并的 key。例如 `[tools, subagents]`。 |
 | `memory` | dict | `{}` | 否 | `memory.embedding.{provider,model}`。见 [记忆](#记忆)。 |
 | `output_wiring` | list | `[]` | 否 | 每只Creature的回合输出自动路由。见 [输出接线](#输出接线)。 |
