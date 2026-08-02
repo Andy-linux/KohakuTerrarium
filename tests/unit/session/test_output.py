@@ -807,13 +807,26 @@ class TestWaveBHandlers:
         store, out = _make(tmp_path)
         try:
             out.on_activity_with_metadata(
-                "cache_stats", "", {"cache_write": 100, "cache_read": 50}
+                "cache_stats",
+                "",
+                {
+                    "cache_write": 100,
+                    "cache_read": 50,
+                    "role": "mentor",
+                    "creature_id": "mentor-id",
+                    "llm_name": "openai/gpt-5",
+                    "cache_scope": "abc123def456",
+                },
             )
             store.flush()
             evt = next(
                 e for e in store.get_events("alice") if e["type"] == "cache_stats"
             )
             assert evt["cache_write"] == 100
+            assert evt["role"] == "mentor"
+            assert evt["creature_id"] == "mentor-id"
+            assert evt["llm_name"] == "openai/gpt-5"
+            assert evt["cache_scope"] == "abc123def456"
         finally:
             store.close()
 

@@ -3,6 +3,7 @@
 Provide model switching and canonical LLM identifiers for agents.
 """
 
+import hashlib
 from typing import Any
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
@@ -10,6 +11,26 @@ from kohakuterrarium.llm.profiles import profile_to_identifier, resolve_controll
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def build_prompt_cache_scope(
+    session_id: str,
+    creature_id: str,
+    llm_identifier: str,
+    reasoning_effort: str,
+) -> tuple[str, str]:
+    """Return a provider cache key and a shorter telemetry-safe scope.
+
+    Length-prefixing makes the tuple boundary unambiguous without exposing any
+    raw identity component in the resulting key.
+    """
+    material = bytearray()
+    for value in (session_id, creature_id, llm_identifier, reasoning_effort):
+        encoded = value.encode("utf-8")
+        material.extend(len(encoded).to_bytes(4, "big"))
+        material.extend(encoded)
+    digest = hashlib.sha256(material).hexdigest()
+    return f"kt:v2:{digest[:40]}", digest[:12]
 
 
 class AgentModelMixin:
@@ -24,6 +45,76 @@ class AgentModelMixin:
     config: Any
     _llm_selector: str | None
     _llm_identifier: str
+
+    def _refresh_prompt_cache_key(self, *, session_id: str | None = None) -> str:
+        """Refresh cache routing after session, role, model or effort changes."""
+        if session_id is None:
+            session_id = self._prompt_cache_session_id()
+        if not session_id:
+            self._prompt_cache_scope = ""
+            return ""
+
+        creature_id = (
+            getattr(self, "_creature_id", None)
+            or getattr(self.config, "name", "")
+            or "agent"
+        )
+        identifier = self.llm_identifier() or getattr(self.llm, "model", "")
+        effort = self._effective_reasoning_effort()
+        cache_key, scope = build_prompt_cache_scope(
+            str(session_id),
+            str(creature_id),
+            str(identifier),
+            effort,
+        )
+        self._prompt_cache_scope = scope
+        if hasattr(self.llm, "prompt_cache_key"):
+            self.llm.prompt_cache_key = cache_key
+        logger.info(
+            "Prompt cache scope refreshed",
+            agent_name=getattr(self.config, "name", ""),
+            llm_name=identifier,
+            cache_scope=scope,
+        )
+        return cache_key
+
+    def _prompt_cache_session_id(self) -> str:
+        store = getattr(self, "session_store", None)
+        if store is not None:
+            try:
+                value = store.load_meta().get("session_id", "")
+                if value:
+                    return str(value)
+            except Exception as exc:
+                logger.warning(
+                    "Prompt cache session id unavailable",
+                    agent_name=getattr(self.config, "name", ""),
+                    error=str(exc),
+                )
+        return str(getattr(self, "_session_id", "") or "")
+
+    def _effective_reasoning_effort(self) -> str:
+        provider_value = getattr(self.llm, "reasoning_effort", None)
+        if provider_value:
+            return str(provider_value)
+
+        extra_body = getattr(self.llm, "extra_body", None)
+        if isinstance(extra_body, dict):
+            direct = extra_body.get("reasoning_effort")
+            nested = extra_body.get("reasoning")
+            nested_effort = nested.get("effort") if isinstance(nested, dict) else None
+            if direct or nested_effort:
+                return str(direct or nested_effort)
+
+        identifier = self.llm_identifier()
+        if identifier:
+            profile = resolve_controller_llm({}, llm=identifier)
+            profile_effort = getattr(profile, "reasoning_effort", None)
+            if profile_effort:
+                return str(profile_effort)
+
+        config_effort = getattr(self.config, "reasoning_effort", None)
+        return str(config_effort or "none")
 
     def switch_model(self, profile_name: str) -> str:
         """Switch the LLM provider to a different model profile.
@@ -70,6 +161,8 @@ class AgentModelMixin:
             if new_max:
                 self.compact_manager.config.max_tokens = new_max
             self._wire_overflow_rescue()
+
+        self._refresh_prompt_cache_key()
 
         model_name = getattr(new_llm, "model", profile_name)
         logger.info(

@@ -735,6 +735,10 @@ class SessionOutput(OutputModule):
             "cache_stats",
             {
                 "agent": metadata.get("agent", self._agent_name),
+                "role": metadata.get("role", self._agent_name),
+                "creature_id": metadata.get("creature_id", ""),
+                "llm_name": metadata.get("llm_name", ""),
+                "cache_scope": metadata.get("cache_scope", ""),
                 "cache_write": metadata.get("cache_write", 0),
                 "cache_read": metadata.get("cache_read", 0),
                 "cache_hit_ratio": metadata.get("cache_hit_ratio", 0.0),

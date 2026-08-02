@@ -60,6 +60,7 @@ def _build_agent(
     a._llm_selector = None
     a._llm_identifier = ""
     a._session_id = "sess"
+    a.session_store = None
     a._new_llm = new_llm
     return a
 
@@ -112,6 +113,30 @@ class TestSwitchModel:
         assert meta["llm_name"] == "openai/gpt-5"
         assert meta["max_context"] == 20000
         assert meta["compact_threshold"] == 16000  # 20000 * 0.8
+
+    def test_switch_model_refreshes_role_model_effort_cache_scope(self, monkeypatch):
+        new_llm = types.SimpleNamespace(
+            model="gpt-5",
+            reasoning_effort="high",
+            prompt_cache_key=None,
+            _profile_max_context=0,
+        )
+        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: object())
+        monkeypatch.setattr(am, "create_llm_from_profile_name", lambda n: new_llm)
+        monkeypatch.setattr(am, "profile_to_identifier", lambda p: "openai/gpt-5")
+        monkeypatch.setattr(
+            AgentCompactMixin, "_build_compact_llm", lambda self, cfg: new_llm
+        )
+        agent = _build_agent()
+        agent._creature_id = "mentor-id"
+        agent.session_store = types.SimpleNamespace(
+            load_meta=lambda: {"session_id": "session-1"}
+        )
+
+        agent.switch_model("openai/gpt-5")
+
+        assert new_llm.prompt_cache_key.startswith("kt:v2:")
+        assert agent._prompt_cache_scope
 
     def test_switch_registers_emergency_drop_on_new_provider(self, monkeypatch):
         # A drop after the switch must sync the controller conversation

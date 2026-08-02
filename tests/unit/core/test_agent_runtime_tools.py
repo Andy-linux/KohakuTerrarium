@@ -166,6 +166,9 @@ class TestEmitTokenUsage:
 
     def test_emits_cache_stats(self):
         a = _make_mixin()
+        a._creature_id = "alice-id"
+        a._prompt_cache_scope = "abc123def456"
+        a.llm_identifier = lambda: "openai/gpt-5@effort=low"
         ctrl = types.SimpleNamespace(
             _last_usage={
                 "prompt_tokens": 100,
@@ -183,6 +186,11 @@ class TestEmitTokenUsage:
         assert cache_meta["cache_read"] == 30
         assert cache_meta["cache_write"] == 10
         assert cache_meta["cache_hit_ratio"] == pytest.approx(0.3)
+        assert cache_meta["role"] == "alice"
+        assert cache_meta["creature_id"] == "alice-id"
+        assert cache_meta["llm_name"] == "openai/gpt-5@effort=low"
+        assert cache_meta["cache_scope"] == "abc123def456"
+        assert "session" not in cache_meta
 
     def test_cache_stats_skipped_when_no_cache(self):
         a = _make_mixin()

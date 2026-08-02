@@ -87,11 +87,23 @@ class AgentRuntimeToolsMixin:
         if cache_write or cache_read:
             prompt = int(usage.get("prompt_tokens", 0) or 0)
             ratio = (cache_read / prompt) if prompt else 0.0
+            identifier = getattr(self, "llm_identifier", None)
+            try:
+                llm_name = identifier() if callable(identifier) else ""
+            except Exception:
+                llm_name = ""
+            if not llm_name:
+                llm_name = getattr(getattr(self, "llm", None), "model", "")
+            role = getattr(self.config, "name", "")
             self.output_router.notify_activity(
                 "cache_stats",
                 f"cache: r={cache_read} w={cache_write}",
                 metadata={
-                    "agent": getattr(self.config, "name", ""),
+                    "agent": role,
+                    "role": role,
+                    "creature_id": getattr(self, "_creature_id", role),
+                    "llm_name": llm_name,
+                    "cache_scope": getattr(self, "_prompt_cache_scope", ""),
                     "cache_write": cache_write,
                     "cache_read": cache_read,
                     "cache_hit_ratio": ratio,

@@ -5157,7 +5157,14 @@ class TestPublishSessionInfoCacheKey:
         agent.attach_session_store(store)
         await agent.start()
         try:
-            assert agent.llm.prompt_cache_key == "abc123"
+            assert agent.llm.prompt_cache_key.startswith("kt:v2:")
+            assert agent.llm.prompt_cache_key != "abc123"
+            first_key = agent.llm.prompt_cache_key
+            # Re-publishing and re-attaching the same role/model/session is
+            # stable, which preserves cache hits across resume wiring.
+            agent._publish_session_info()
+            agent.attach_session_store(store)
+            assert agent.llm.prompt_cache_key == first_key
         finally:
             await agent.stop()
 

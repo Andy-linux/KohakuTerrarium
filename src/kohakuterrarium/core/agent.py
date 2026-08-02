@@ -518,10 +518,9 @@ class Agent(
                 selected_llm_name
             )
 
-        # Set prompt_cache_key on LLM provider for cache routing
-        if session_id and hasattr(self.llm, "prompt_cache_key"):
-            self.llm.prompt_cache_key = session_id
-            logger.info("Prompt cache key set", cache_key=session_id[:16])
+        # Cache routing is isolated by session, role, canonical model and
+        # effective reasoning effort. No raw identity is sent as the key.
+        self._refresh_prompt_cache_key(session_id=session_id)
 
         # Save embedding config to session state for search_memory tool and resume
         if self.session_store:
@@ -888,6 +887,9 @@ class Agent(
         # Wave B: route scratchpad + plugin-hook events to the router.
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
+        # Terrarium creatures receive their graph store after ``start()``.
+        # Refresh here so delayed attachment and resume use the same stable key.
+        self._refresh_prompt_cache_key()
         logger.debug("Session store attached", agent=self.config.name)
 
     # Aliases preserve the Agent API while session attachment remains centralized.
