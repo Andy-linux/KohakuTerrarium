@@ -115,7 +115,9 @@ class CodexTokens:
         if path is not None:
             candidates = [path]
         else:
-            candidates = [_default_token_path(), CODEX_CLI_TOKEN_PATH]
+            # Terrarium must not reuse the Codex CLI's own login: the
+            # Codex integration is intentionally isolated from ~/.codex.
+            candidates = [_default_token_path()]
         for p in candidates:
             if p and p.exists():
                 try:

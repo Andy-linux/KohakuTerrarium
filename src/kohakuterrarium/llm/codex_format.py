@@ -22,7 +22,13 @@ def to_responses_input(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if item:
                 items.append(item)
         elif role == "assistant":
-            items.extend(_assistant_items(content, msg.get("tool_calls", [])))
+            items.extend(
+                _assistant_items(
+                    content,
+                    msg.get("tool_calls", []),
+                    reasoning_content=msg.get("reasoning_content", ""),
+                )
+            )
         elif role == "tool":
             items.append(_tool_item(content, msg.get("tool_call_id", "")))
     return items
@@ -116,9 +122,21 @@ def _user_item(content: Any) -> dict[str, Any] | None:
 
 
 def _assistant_items(
-    content: Any, tool_calls: list[dict[str, Any]]
+    content: Any,
+    tool_calls: list[dict[str, Any]],
+    *,
+    reasoning_content: Any = "",
 ) -> list[dict[str, Any]]:
+    """Convert an assistant message into Responses input items.
+
+    Chain-of-thought must be replayed as a ``reasoning`` item ahead of the
+    assistant text: thinking-mode providers (e.g. DeepSeek) return a 400
+    when tool-calling turns omit it from subsequent requests.
+    """
     items: list[dict[str, Any]] = []
+    reasoning = _reasoning_item(reasoning_content)
+    if reasoning:
+        items.append(reasoning)
     text = _content_text(content, assistant=True)
     if text:
         items.append(
@@ -135,6 +153,27 @@ def _assistant_items(
             }
         )
     return items
+
+
+def _reasoning_item(reasoning_content: Any) -> dict[str, Any] | None:
+    """Build a Responses ``reasoning`` input item from raw CoT text."""
+    if isinstance(reasoning_content, str):
+        text = reasoning_content
+    elif isinstance(reasoning_content, list):
+        text = "".join(
+            part.get("text", "")
+            for part in reasoning_content
+            if isinstance(part, dict) and part.get("text")
+        )
+    else:
+        text = ""
+    text = text.strip()
+    if not text:
+        return None
+    return {
+        "type": "reasoning",
+        "content": [{"type": "reasoning_text", "text": text}],
+    }
 
 
 def _tool_item(content: Any, call_id: str) -> dict[str, Any]:

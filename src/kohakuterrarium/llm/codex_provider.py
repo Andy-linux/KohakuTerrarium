@@ -69,6 +69,25 @@ async def _capture_rate_limit_headers(response: Any) -> None:
         )
 
 
+def _reasoning_item_text(item: Any) -> str:
+    """Extract plain CoT text from a Responses ``reasoning`` output item."""
+    content = getattr(item, "content", None)
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    parts: list[str] = []
+    for part in content:
+        text = getattr(part, "text", None)
+        if text is None and isinstance(part, dict):
+            text = part.get("text")
+        if isinstance(text, str) and text:
+            parts.append(text)
+    return "".join(parts)
+
+
 class CodexOAuthProvider(BaseLLMProvider):
     """Stream Codex Responses API output with tools, retries, and token refresh."""
 
@@ -111,6 +130,8 @@ class CodexOAuthProvider(BaseLLMProvider):
         self._last_tool_calls: list[NativeToolCall] = []
         self._last_usage: dict[str, int] = {}
         self._last_assistant_parts: list[Any] = []
+        self._reasoning_text: str = ""
+        self._last_assistant_extra_fields: dict[str, Any] = {}
         self.prompt_cache_key: str | None = None
 
     async def ensure_authenticated(self) -> None:
@@ -268,6 +289,8 @@ class CodexOAuthProvider(BaseLLMProvider):
         self._last_tool_calls = []
         self._last_usage = {}
         self._last_assistant_parts = []
+        self._reasoning_text = ""
+        self._last_assistant_extra_fields = {}
         await self._ensure_valid_token()
 
         if not self._client:
@@ -355,6 +378,7 @@ class CodexOAuthProvider(BaseLLMProvider):
                         if piece is not None:
                             yield piece
                     self._last_tool_calls = collected_tool_calls
+                    self._finalize_reasoning()
                     return
                 except ResponsesWSError as exc:
                     if exc.mid_stream:
@@ -394,6 +418,7 @@ class CodexOAuthProvider(BaseLLMProvider):
                 yield piece
 
         self._last_tool_calls = collected_tool_calls
+        self._finalize_reasoning()
 
     async def _complete_chat(
         self, messages: list[dict[str, Any]], **kwargs: Any
@@ -457,6 +482,14 @@ class CodexOAuthProvider(BaseLLMProvider):
         match getattr(event, "type", ""):
             case "response.output_text.delta":
                 return strip_surrogates(event.delta)
+            case "response.reasoning_text.delta":
+                # Incremental chain-of-thought; must be replayed on later turns.
+                self._reasoning_text += strip_surrogates(event.delta)
+            case "response.reasoning_text.done":
+                # Some providers emit the full CoT on the done event.
+                done_text = getattr(event, "text", None)
+                if done_text:
+                    self._reasoning_text = strip_surrogates(done_text)
             case "response.output_item.done":
                 item = event.item
                 itype = getattr(item, "type", "")
@@ -471,6 +504,10 @@ class CodexOAuthProvider(BaseLLMProvider):
                 elif itype == "image_generation_call":
                     # Image bytes are available before the item status completes.
                     self._handle_image_generation_call(item)
+                elif itype == "reasoning":
+                    item_text = _reasoning_item_text(item)
+                    if item_text:
+                        self._reasoning_text = item_text
             case "response.completed":
                 resp = getattr(event, "response", None)
                 if resp:
@@ -486,7 +523,15 @@ class CodexOAuthProvider(BaseLLMProvider):
                             "total_tokens": getattr(u, "total_tokens", 0),
                             "cached_tokens": cached,
                         }
+                    self._finalize_reasoning()
         return None
+
+    def _finalize_reasoning(self) -> None:
+        """Persist captured CoT as assistant extra fields for the next turn."""
+        if self._reasoning_text and not self._last_assistant_extra_fields:
+            self._last_assistant_extra_fields = {
+                "reasoning_content": self._reasoning_text
+            }
 
     def _handle_image_generation_call(self, item: Any) -> None:
         """Append an ImagePart for an ``image_generation_call`` item."""
